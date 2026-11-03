@@ -16,6 +16,7 @@ import { describe, expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { MAX_PAYLOAD_BYTES } from "../../src/runtime/confirm.ts"
+import { rule } from "../support/spec.ts"
 
 const root = join(import.meta.dir, "..", "..", "..", "..")
 const read = (path: string): string => readFileSync(join(root, path), "utf8")
@@ -35,6 +36,8 @@ const CHANNELS = {
   web: `${DIR}/channels/web.ts`,
   terminal: `${DIR}/channels/terminal.ts`,
 }
+
+const PACKAGE = `${DIR}/package.json`
 
 const TYPESCRIPT = [CONFIG, TOOL, SEED, MAIN, ...Object.values(CHANNELS)]
 
@@ -344,5 +347,64 @@ describe("SKILL-10: the channel glue", () => {
     const text = read(CHANNELS.terminal)
     expect(text).toContain("terminalChannel")
     expect(text).toContain("burstWindowMs")
+  })
+})
+
+describe("PKG-3: the package.json a project installs from", () => {
+  // The file the project layout had no entry for until this row, and the
+  // reason an agent the skill wrote could not import the core: nothing in
+  // the project said it depended on anything.
+  test("PKG-3: it is there, and it parses as JSON", () => {
+    expect(existsSync(join(root, PACKAGE))).toBe(true)
+    expect(() => JSON.parse(read(PACKAGE))).not.toThrow()
+  })
+
+  test("PKG-3: the Spec's project layout names it", () => {
+    // Pinned, because the skill's own layout test reads the list out of
+    // the Spec: dropped from the Spec, this file would stop being
+    // required and every test about it would still pass.
+    expect(rule("PKG-3")).toContain("package.json")
+  })
+
+  test("PKG-1: it depends on the core and on zod, and on nothing else", () => {
+    // The same rule the TypeScript templates are held to, in the one
+    // place that can actually enforce it. A fourth dependency in a
+    // template is a dependency in every agent ever written from it.
+    const pkg = JSON.parse(read(PACKAGE)) as { dependencies?: Record<string, string> }
+    expect(Object.keys(pkg.dependencies ?? {}).sort()).toEqual(["openbox-agent", "zod"])
+  })
+
+  test("PKG-2: the two commands the handover names are scripts, so the bin is found", () => {
+    // `openbox` is a bin of the core package, so it exists in this
+    // project's node_modules and nowhere else. Run as a bare command it
+    // is not found; run through a script it is. That is the whole reason
+    // these two lines are here.
+    const pkg = JSON.parse(read(PACKAGE)) as { scripts?: Record<string, string> }
+    expect(pkg.scripts?.["migrate"]).toContain("openbox migrate")
+    expect(pkg.scripts?.["chat"]).toContain("openbox chat")
+  })
+
+  test("PKG-3: its hole sits in a value, and an unfilled project cannot install", () => {
+    // Every other template carries its holes in comments, because a hole
+    // in code would not parse. JSON has no comments, so this one has to
+    // break the rule, and the value it breaks it in is chosen so that
+    // breaking it is safe: the path to the core. Unfilled, `bun install`
+    // stops on a path that does not exist and prints the hole, which is
+    // the same bargain as the config template's impossible numbers.
+    const text = read(PACKAGE)
+    expect(text).toMatch(/\{\{[a-z][a-z0-9_]*\}\}/)
+    expect(text.split("{{").length).toBe(text.split("}}").length)
+
+    const pkg = JSON.parse(text) as { dependencies?: Record<string, string> }
+    const core = pkg.dependencies?.["openbox-agent"] ?? ""
+    expect(core).toContain("{{")
+    expect(core.startsWith("file:")).toBe(true)
+  })
+
+  test("PKG-3: it names no path off the machine it was written on", () => {
+    // The hole is there so this file never ships somebody's checkout
+    // path. A sample that was a real path would install on one machine
+    // and be a puzzle on every other one.
+    expect(read(PACKAGE)).not.toMatch(/[A-Z]:[\\/]|\/Users\/|\/home\//)
   })
 })

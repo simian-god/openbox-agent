@@ -38,6 +38,7 @@ Defaults marked *(default)* are starting values, set in config and tuned with re
 
 ```
 my-agent/
+  package.json           the project's own dependencies, openbox-agent among them
   agent.config.ts        typed config (section 19)
   prompt.md              static system prompt, fixed headings (section 20)
   tools/*.ts             one file per agent tool

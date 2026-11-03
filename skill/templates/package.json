@@ -1,0 +1,13 @@
+{
+  "name": "my-agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "migrate": "openbox migrate",
+    "chat": "openbox chat"
+  },
+  "dependencies": {
+    "openbox-agent": "file:{{path_to_the_openbox_agent_repo}}/packages/core",
+    "zod": "^4.6.7"
+  }
+}

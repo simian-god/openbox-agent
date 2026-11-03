@@ -90,6 +90,7 @@ reads as a finished one.
 
 ```
 my-agent/
+  package.json           the project's own dependencies, openbox-agent among them
   agent.config.ts        typed config (section 19)
   prompt.md              static system prompt, fixed headings (section 20)
   tools/*.ts             one file per agent tool
@@ -107,8 +108,8 @@ least 5 `should` and 5 `shouldNot` example messages. The channel glue
 covers the end user channel and the operator channel, with confirm buttons
 where the channel has them.
 
-Start from `templates/`, which has a config, a tool, a migration, a seed,
-a `main.ts` and the channel glue already written. `templates/channels/`
+Start from `templates/`, which has a `package.json`, a config, a tool, a
+migration, a seed, a `main.ts` and the channel glue already written. `templates/channels/`
 covers WhatsApp Cloud API, Telegram, Discord, a generic web webhook and
 the terminal, each with its own webhook verification, its tap handling
 and honest `capabilities`. Copy the ones this agent serves and delete the
@@ -132,12 +133,18 @@ not quietly fixed. The builder decides what changes.
 ### 6. Hand it over
 
 Tell the builder exactly which keys to put in `.env`, naming each one, then
-the two commands in order:
+the commands in order:
 
 ```
-openbox migrate
-openbox chat
+bun run build     in the openbox-agent repo, once, until it is published
+bun install
+bun run migrate   openbox migrate
+bun run chat      openbox chat
 ```
+
+`package.json` points at that repo, which is the folder this skill is
+installed from, and holds the last two as scripts: `openbox` ships inside
+the core package, so bare it is not found.
 
 Nothing else, and no hand edits. If it needs one, your output was
 incomplete and that is yours to fix.

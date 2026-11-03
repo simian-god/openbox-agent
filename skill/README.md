@@ -22,6 +22,12 @@ Built in M10.
   can arrive in, and answers `capabilities` honestly rather than
   hopefully.
 
+- `templates/package.json` - built at T10.8. The file the project layout
+  had no entry for, and the reason an agent the skill wrote could not
+  import the core: nothing in the project said it depended on anything.
+  It carries the two commands the handover names as scripts, because
+  `openbox` ships inside the core package rather than on a PATH.
+
 `install/` links this directory into `~/.claude/skills/openboxagent` and
 `~/.codex/skills/openboxagent` (REL-3), built at T10.7. A link, so changing
 a file here changes the installed skill. `sync.ps1` on Windows, `sync.sh`

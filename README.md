@@ -41,6 +41,17 @@ sh install/sync.sh                                          # macOS, Linux
 Add `-Status` or `--status` to see what is installed, and `-Remove` or
 `--remove` to take it out again. `install/README.md` has the rest.
 
+## Build the package
+
+```
+bun run build
+```
+
+Writes `packages/core/dist`: the entry an agent imports, its type
+declarations, and the `openbox` command. A project the skill writes points
+at this folder until `openbox-agent` is published, so it needs building
+once (Known K33).
+
 ## Quickstart
 
 Written at M11, once there is something to start. Until then,

@@ -894,3 +894,29 @@ on `sync.sh` run in both places.
 container run could be added to `bun run check`, but it would make the whole
 suite need Docker for two of its eighty-seven files, and the integration tests
 already skip rather than demand it.
+
+## K33. A project the skill writes reaches the core by a path on one machine, not by a version
+
+**What it is.** `openbox-agent` is not published, so the `package.json` the
+skill writes names the core as `file:` plus the path to this repo. The project
+installs and runs, and `openbox migrate` applies the core migrations, but only
+on a machine that has the repo checked out and built. A builder who was handed
+the project folder alone cannot install it.
+
+**What it costs.** C22's third clause says the builder gets the agent replying
+locally by adding creds and running one migrate command, with no hand edits.
+That is true here with two conditions: `bun run build` once in this repo, and a
+`bun install` that resolves a local path. Neither is a hand edit to a file the
+skill wrote, which is what the clause is about, but neither is the install path
+a published package gives either. So the M10 check proves the skill writes a
+project that really runs, and does not prove the way a stranger would get it.
+
+**What we did.** Took the decision at the M10 check rather than publishing
+early: the build step was built now, because it was missing and T11.5 needs it
+anyway, and publishing waits for M11's own release gate. The skill says in step
+6 that the build line exists only until the package is published. `bun run
+build` is in AGENTS.md beside the other commands.
+
+**What would resolve it.** T11.5 publishing 0.1.0. Then the template names a
+version, the build line goes out of the skill's handover, and C23 proves the
+install path for real.

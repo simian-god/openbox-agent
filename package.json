@@ -12,6 +12,7 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "check": "bun run typecheck && bun run format:check && bun test",
+    "build": "rm -rf packages/core/dist && tsc -p tsconfig.build.json",
     "trace": "bun run scripts/trace.ts",
     "c8": "bun run scripts/c8.ts",
     "m3-check": "bun run scripts/m3-check.ts",

@@ -48,6 +48,13 @@ Read only the parts your task needs, not every doc in full.
 - `bun run format` - rewrite files with Biome. `bun run format:check` only reports.
 - `bun test` - the test suite.
 - `bun run trace` - which Spec IDs have a test and which do not. Add `--covered` to list the proven ones, `--strict` to exit non zero on any gap. CI warns today and goes strict at M11.
+- `bun run build` - writes `packages/core/dist`, which is the package an
+  agent project installs: the entry, the type declarations and the
+  `openbox` command. It mirrors `src` file by file rather than bundling,
+  because the core finds its own migrations two directories up from the
+  file that asks for them. Until `openbox-agent` is published, a project
+  the skill writes points at this folder, so it needs building once
+  (Known K33).
 
 Installing the skill, so `/openboxagent` works in Claude Code and in Codex
 (REL-3):

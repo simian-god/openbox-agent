@@ -23,6 +23,7 @@ import type { OpenboxConfig } from "../../src/config/index.ts"
 import { CLI_BRAIN_IDS } from "../../src/config/providers.ts"
 import { DB_ENV_KEYS } from "../../src/providers/db.ts"
 import { ENV_KEYS, PGVECTOR_ENV_KEY } from "../../src/providers/index.ts"
+import { rule } from "../support/spec.ts"
 
 const root = join(import.meta.dir, "..", "..", "..", "..")
 const read = (path: string): string => readFileSync(join(root, path), "utf8")
@@ -31,17 +32,6 @@ const SKILL = "skill/SKILL.md"
 const BEST_PRACTICES = "skill/references/best-practices.md"
 const CHECKLIST = "skill/references/checklist.md"
 const TEMPLATE = "skill/references/prompt-template.md"
-
-const spec = read("docs/Spec.md")
-
-/** The text of one Spec rule, up to wherever the next one starts. */
-function rule(id: string): string {
-  const start = spec.indexOf(`**${id}.**`)
-  expect(start).toBeGreaterThan(-1)
-  const after = spec.slice(start + id.length + 7)
-  const end = after.search(/\n\*\*[A-Z]+-\d+\.\*\*|\n---/)
-  return end === -1 ? after : after.slice(0, end)
-}
 
 /** SKILL-8's numbered headings, in the Spec's order. */
 const specHeadings = [...rule("SKILL-8").matchAll(/^\d+\.\s+(.+)$/gm)].map((match) =>
@@ -351,9 +341,15 @@ describe("SKILL-3: the `new` flow", () => {
   // name every file, and nothing here writes a project. PKG-3 is earned
   // when one is built, which is the M10 check.
   test("SKILL-3: step 4 writes every file the Spec's project layout lists", () => {
-    const text = step(4)
-    expect(specPaths.length).toBeGreaterThanOrEqual(9)
-    const missing = specPaths.filter((path) => !text.includes(path))
+    // Read out of the step's own tree rather than out of the whole step.
+    // A path that is only mentioned in the prose around it is not a
+    // layout: this test passed with `package.json` dropped from the tree,
+    // because the sentence underneath still happened to say the word.
+    // The probe that removed the line found that.
+    const tree = (step(4).match(/```\n(my-agent\/[\s\S]*?)```/) ?? [])[1] ?? ""
+    expect(tree).toContain("my-agent/")
+    expect(specPaths.length).toBeGreaterThanOrEqual(10)
+    const missing = specPaths.filter((path) => !tree.includes(path))
     expect(missing).toEqual([])
   })
 

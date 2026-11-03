@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "rootDir": "packages/core/src",
+    "outDir": "packages/core/dist",
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["packages/core/src/**/*.ts"]
+}
