@@ -150,8 +150,12 @@ describe("SKILL-8: the prompt template", () => {
 })
 
 describe("SKILL-9: the checklist", () => {
-  test("SKILL-9: the Spec lists ten checks, which is the floor the checklist meets", () => {
-    expect(specChecks).toHaveLength(10)
+  test("SKILL-9: the Spec lists eleven checks, which is the floor the checklist meets", () => {
+    // Eleven since the M10 check on 2026-11-04. The eleventh is that
+    // every tool condition is checkable from the conversation alone,
+    // which the first agent built with this skill broke in three tools
+    // and paid for with a cancellation the gate blocked at p 0.2.
+    expect(specChecks).toHaveLength(11)
   })
 
   test("SKILL-9: every check the Spec lists is in the checklist, in the Spec's own words", () => {

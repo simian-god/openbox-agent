@@ -47,7 +47,9 @@ my-agent/
   db/migrations/*.sql    the agent's own tables
   db/seed.ts             starter data
   channels/*.ts          glue for each end user and operator channel
+  lib/*.ts               code shared between tools, where more than one needs it
   main.ts                wires providers and starts the agent
+  docs/privacy.md        what the personal data round decided (SKILL-11)
 ```
 
 **PKG-4.** The core's own tables ship as SQL migrations inside the package. `openbox migrate` applies core migrations, then the agent's, in order.
@@ -769,6 +771,7 @@ export default defineConfig({
 - every tool's examples agree with its conditions
 - the prompt doesn't restate per tool rules that belong in conditions
 - every agent table has RLS on, and any policy matches a reader the builder named
+- every tool condition is checkable from the conversation alone
 
 **SKILL-10.** The skill ships channel glue templates for WhatsApp Cloud API, Telegram Bot API, Discord and a generic web webhook. Each implements `Inbound` mapping and `Sender` with honest `capabilities`.
 

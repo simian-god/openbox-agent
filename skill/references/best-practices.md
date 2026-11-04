@@ -87,6 +87,23 @@ prompts down raised scores while removing most of the tokens.
 - **Five `should` and five `shouldNot` examples each** (TOOL-2). Write them
   as real messages, and make sure they agree with the conditions: an example
   the conditions would refuse is a bug in one of the two.
+- **Every condition has to be checkable from the conversation alone.** The
+  gate sees the messages, the proposed arguments and the conditions, and
+  nothing else: not which tools have run, not what they returned, not the
+  database. "Its id has been read with `get_my_appointments`" cannot be
+  judged, so the gate answers no and blocks a call that was right. Say
+  where a value comes from in the input's `.describe()` instead.
+- **Never truncate a list the brain will read as the whole answer.** Cutting
+  a big result is right, but six free slots out of nineteen is not a
+  shortened list, it is a wrong one: the brain offers those six and tells
+  the next person that nothing else exists. A flag saying there is more does
+  not fix it. Return the set, and let the reply choose what to show.
+- **A `confirmSummary` sees the arguments and nothing else.** No database,
+  no clock, no timezone. So the arguments have to carry what the sentence
+  needs, and the safest shape is arguments that both find the row and
+  compose the summary. A label the brain is asked to copy gets paraphrased,
+  and then the person is confirming the brain's words rather than the
+  row's.
 
 ## What the core already does, so leave it out of the prompt
 

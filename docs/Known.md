@@ -917,6 +917,16 @@ anyway, and publishing waits for M11's own release gate. The skill says in step
 6 that the build line exists only until the package is published. `bun run
 build` is in AGENTS.md beside the other commands.
 
+**One more thing the M10 check found, on 2026-11-04.** A `file:` dependency is
+copied into `node_modules`, not linked to. So a rebuild of the core does not
+reach a project that already installed it: the project keeps the `dist` it
+copied, and a fix made in this repo is invisible until `bun install --force`.
+That is how the terminal confirm fix in T10.9 behaved, and it cost a confused
+minute before the copy was spotted. Worth knowing for anybody debugging an
+agent against a core they are also editing.
+
 **What would resolve it.** T11.5 publishing 0.1.0. Then the template names a
 version, the build line goes out of the skill's handover, and C23 proves the
-install path for real.
+install path for real. The copy behaviour goes with it: a published version is
+installed from the registry, and a core being edited is a different problem
+from a core being used.

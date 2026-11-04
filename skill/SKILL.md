@@ -99,7 +99,9 @@ my-agent/
   db/migrations/*.sql    the agent's own tables
   db/seed.ts             starter data
   channels/*.ts          glue for each end user and operator channel
+  lib/*.ts               code two or more tools share
   main.ts                wires providers and starts the agent
+  docs/privacy.md        the privacy round's answers
 ```
 
 Every tool gets a `risk` level, its `roles`, its `callWhen` and
@@ -108,16 +110,15 @@ least 5 `should` and 5 `shouldNot` example messages. The channel glue
 covers the end user channel and the operator channel, with confirm buttons
 where the channel has them.
 
-Start from `templates/`, which has a `package.json`, a config, a tool, a
-migration, a seed, a `main.ts` and the channel glue already written. `templates/channels/`
-covers WhatsApp Cloud API, Telegram, Discord, a generic web webhook and
-the terminal, each with its own webhook verification, its tap handling
-and honest `capabilities`. Copy the ones this agent serves and delete the
-rest. Each one carries its own holes, marked
-`{{like_this}}` in a comment next to a sample the skill replaces. Four
-values in the config template are deliberately impossible, so an agent
-whose privacy round was skipped refuses to start rather than running on
-numbers nobody chose.
+Start from `templates/`: a `package.json`, a config, a tool, a migration,
+a seed, a `main.ts` and the channel glue, written already.
+`templates/channels/` covers WhatsApp Cloud API, Telegram, Discord, a web
+webhook and the terminal, each with its own webhook verification, tap
+handling and honest `capabilities`. Copy the ones this agent serves and
+delete the rest. Each carries holes marked `{{like_this}}` in a comment
+beside a sample to replace. Four config values are deliberately
+impossible, so an agent whose privacy round was skipped refuses to start
+rather than running on numbers nobody chose.
 
 `prompt.md` uses the prompt template's headings in its order, with every
 hole filled from the builder's own answers. Every migration switches row

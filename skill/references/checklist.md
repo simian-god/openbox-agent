@@ -108,3 +108,17 @@ the reader the builder actually named in the grilling.
 **Fails when.** A table has no RLS line, so `openbox migrate` will refuse to
 finish. Or a policy exists that nobody asked for, which is a door the
 builder does not know is open.
+
+## 11. Every tool condition is checkable from the conversation alone
+
+**How to check.** Read every `callWhen` and `dontCallWhen` and ask what
+would settle it. The gate is handed the conversation, the proposed
+arguments and these lines, and nothing else. It is not told which tools
+have already run, what they returned, or what is in the database, and its
+own false case includes "the conversation does not show enough to tell".
+
+**Fails when.** A condition can only be judged by something the gate
+cannot see. "Its id has been read with `get_my_appointments`" and "the
+row exists" are both unverifiable, so the gate answers no and blocks a
+call that was right. Where a value comes from belongs in the input's
+`.describe()`, which the brain reads and the gate does not judge.
