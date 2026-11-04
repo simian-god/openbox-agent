@@ -55,3 +55,8 @@ for (const operator of OPERATORS) {
 // {{other_seed_data}}: anything else the agent needs on day one, like a
 // price list or the rows behind a tool. Knowledge files are not seeded:
 // they live in `knowledge/` and are read at startup (KNOW-1).
+//
+// If anything here needs the time, import `systemClock` from
+// `openbox-agent` and call `systemClock.now()`. TIME-1 keeps the real
+// clock behind one reader, so `new Date()` anywhere else is the habit
+// that makes a timezone bug impossible to test for.

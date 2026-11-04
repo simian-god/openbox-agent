@@ -217,16 +217,40 @@ describeDatabase("openbox chat against the demo agent", (sql) => {
   test("SKILL-6: the demo agent loads from its own folder", async () => {
     const project = await loadProject({ dir: DEMO })
 
-    expect(project.config.name).toBe("demo-restaurant")
+    expect(project.config.name).toBe("demo-salon")
     expect(project.prompt).toContain("Identity and goal")
-    expect(project.tools.map((tool) => tool.name)).toEqual(["check_opening_hours"])
+
+    // Eight tools of its own since T11.1, which is what REL-1 now asks
+    // for: below `routingMinTools` an example cannot demonstrate routing
+    // at all. Listed rather than counted, so a tool quietly disappearing
+    // from the example is a failure here and not a smaller number.
+    expect(project.tools.map((tool) => tool.name)).toEqual([
+      "block_slot",
+      "book_appointment",
+      "cancel_appointment",
+      "check_availability",
+      "get_my_appointments",
+      "list_services",
+      "reschedule_appointment",
+      "unblock_slot",
+    ])
+    expect(project.tools.length).toBeGreaterThan(project.config.routingMinTools)
   })
 
-  test("SKILL-6: runChat answers a question through the agent's one tool", async () => {
-    const io = fakeIo(["are you open on Monday?"])
+  test("SKILL-6: runChat answers a question through one of the agent's tools", async () => {
+    // The price list the tool reads. Seeded here rather than by the
+    // agent's own seed script, because a test owns the rows it depends on.
+    await createStore(localSupabase(), "demo-salon").table("services").insert({
+      slug: "haircut",
+      name: "Haircut",
+      duration_min: 45,
+      price_inr: 400,
+    })
+
+    const io = fakeIo(["how much for a haircut?"])
     const brain = scriptedBrain([
-      { tool: "check_opening_hours", input: { day: "monday" } },
-      { reply: "We are open 11:00 to 15:00 and 19:00 to 23:00 on Monday." },
+      { tool: "list_services", input: { service: "haircut" } },
+      { reply: "A haircut is 400 rupees and takes about 45 minutes." },
     ])
 
     const code = await runChat({
@@ -236,21 +260,19 @@ describeDatabase("openbox chat against the demo agent", (sql) => {
       brains: [brain],
       db: localSupabase(),
       sessionId: "s1",
-      env: {},
+      env: { OPENBOX_SECRET: "chat-test-secret" },
     })
 
     expect(code).toBe(0)
-    expect(io.text()).toContain("1 tool loaded")
-    expect(io.text()).toContain("11:00 to 15:00")
+    expect(io.text()).toContain("8 tools loaded")
+    expect(io.text()).toContain("400 rupees")
 
-    // The tool really ran, and really read the config's hours.
+    // The tool really ran, and really read the row rather than a constant
+    // compiled into the agent.
     const result = brain.calls[1]?.messages.at(-1) as { result?: unknown }
     expect(result.result).toMatchObject({
-      open: true,
-      ranges: [
-        { from: "11:00", to: "15:00" },
-        { from: "19:00", to: "23:00" },
-      ],
+      ok: true,
+      services: [{ name: "Haircut", priceInr: 400, minutes: 45 }],
     })
   })
 
@@ -262,16 +284,34 @@ describeDatabase("openbox chat against the demo agent", (sql) => {
       decisionModel: scriptedDecisionModel([]),
       brains: [scriptedBrain([{ reply: "Hello." }])],
       db: localSupabase(),
-      env: {},
+      env: { OPENBOX_SECRET: "chat-test-secret" },
     })
     expect(code).toBe(0)
 
-    const store = createStore(localSupabase(), "demo-restaurant")
+    const store = createStore(localSupabase(), "demo-salon")
 
-    expect((await store.events.list({}, { orderBy: "seq" })).map((row) => row.name)).toEqual([
+    const written = await store.events.list({}, { orderBy: "seq" })
+
+    // Two more events than before T11.1, and both are the example being a
+    // real agent rather than a one tool stub.
+    //
+    // `route_decided` is routing actually running, which it never did on
+    // the old demo agent: ROUTE-1 runs it only above `routingMinTools`,
+    // and one tool is below it. That was Known K13, and this line is it
+    // closing.
+    //
+    // `fallback_used` is ROUTE-5, because this test scripts no routing
+    // answer: the decision model has nothing to say, so routing falls
+    // back to offering every tool and records why.
+    expect(written.map((row) => row.name)).toEqual([
       "turn_started",
+      "route_decided",
+      "fallback_used",
       "turn_ended",
     ])
+    expect(written.find((row) => row.name === "fallback_used")?.props).toMatchObject({
+      what: "decision_model",
+    })
     expect(await store.versions.count()).toBe(1)
     expect((await store.turns.list())[0]?.version_id).not.toBeNull()
   })
@@ -305,7 +345,7 @@ describe("openbox chat when something is wrong", () => {
       io,
       brains: [scriptedBrain([])],
       decisionModel: scriptedDecisionModel([]),
-      env: {},
+      env: { OPENBOX_SECRET: "chat-test-secret" },
     })
 
     expect(code).toBe(1)

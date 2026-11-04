@@ -376,7 +376,7 @@ describeDatabase("operators, and the people they block", (sql) => {
   })
 
   describe("ROLE-2: openbox operator add", () => {
-    const store = () => createStore(localSupabase(), "demo-restaurant")
+    const store = () => createStore(localSupabase(), "demo-salon")
 
     test("ROLE-2: it creates a person as an operator", async () => {
       const io = fakeIo([])

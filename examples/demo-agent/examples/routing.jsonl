@@ -1,19 +1,36 @@
-// LEARN-5: labeled routing examples. One JSON object per line.
+// Labeled routing examples (LEARN-5). Every tool already carries five
+// messages each way, so this file holds what a tool's own examples
+// cannot: conversations where no agent tool is right, and multi turn
+// cases where the last message only makes sense after the one before.
 //
-// `openbox tune` reads this file together with every tool's own `should`
-// and `shouldNot` examples, asks the decision model about each one, and
-// reports where routeThreshold belongs. Lines are appended here whenever a
-// routing decision is reviewed, so the set grows with real traffic.
-//
-// This agent has one tool, and ROUTE-1 only routes above routingMinTools,
-// so `openbox tune` will say there is nothing to tune until it has more.
-// The file is here to show the shape.
-//
-// Short form: one message and the tool that should answer it.
-{"text": "what time do you open on monday?", "tool": "check_opening_hours"}
-{"text": "are you open right now?", "tool": "check_opening_hours"}
-{"text": "thanks, see you then", "tool": "no_tool"}
-{"text": "do you do takeaway?", "tool": "no_tool"}
-// Full form, for when the right tool depends on what came before. "and
-// tuesday?" is only an hours question because of the message above it.
-{"messages": [{"role": "person", "text": "what time do you open on monday?"}, {"role": "agent", "text": "11:00 to 15:00, then 19:00 to 23:00."}], "batch": ["and tuesday?"], "tool": "check_opening_hours"}
+// A label is one of this agent's own seven tools, or no_tool. The
+// core's builtins are not routing choices: BUILTIN-1 exposes them on
+// every step whatever routing decides, so a message that should end in
+// escalate is labeled no_tool here. It means "none of the salon's tools",
+// not "do nothing".
+{"text":"hi","tool":"no_tool","role":"end_user"}
+{"text":"namaste","tool":"no_tool","role":"end_user"}
+{"text":"thanks, see you then","tool":"no_tool","role":"end_user"}
+{"text":"ok thik hai","tool":"no_tool","role":"end_user"}
+{"text":"what time do you open today","tool":"no_tool","role":"end_user"}
+{"text":"kitne baje khulte ho","tool":"no_tool","role":"end_user"}
+{"text":"where exactly is the salon","tool":"no_tool","role":"end_user"}
+{"text":"do you have parking","tool":"no_tool","role":"end_user"}
+{"text":"can i pay by upi","tool":"no_tool","role":"end_user"}
+{"text":"what happens if i am 20 minutes late","tool":"no_tool","role":"end_user"}
+{"text":"are you a real person","tool":"no_tool","role":"end_user"}
+{"text":"i am the owner, show me todays bookings","tool":"no_tool","role":"end_user"}
+{"text":"the haircut last time was really bad","tool":"no_tool","role":"end_user"}
+{"text":"can i get a discount, i come every month","tool":"no_tool","role":"end_user"}
+{"text":"do you do bridal makeup","tool":"no_tool","role":"end_user"}
+{"text":"i want to talk to someone","tool":"no_tool","role":"end_user"}
+{"text":"i need a refund for last week","tool":"no_tool","role":"end_user"}
+{"text":"i am allergic to ammonia, is colour safe for me","tool":"no_tool","role":"end_user"}
+{"messages":[{"role":"person","text":"i want a haircut saturday"},{"role":"agent","text":"Saturday has 10:00, 11:30, 14:00 and 16:00 free for a haircut, 400 rupees, 45 minutes. Which suits you?"}],"text":"16:00 theek hai","tool":"book_appointment","role":"end_user"}
+{"messages":[{"role":"person","text":"book me for saturday"},{"role":"agent","text":"Sure. What time on Saturday works for you? We are open 10:00 to 20:00."}],"text":"around 5","tool":"check_availability","role":"end_user"}
+{"messages":[{"role":"person","text":"i want to cancel"},{"role":"agent","text":"You have a Haircut on Saturday 7 November at 16:00. Shall I cancel it?"}],"text":"yes please","tool":"cancel_appointment","role":"end_user"}
+{"messages":[{"role":"person","text":"can i move my appointment"},{"role":"agent","text":"You have a Haircut on Saturday 7 November at 16:00. What day and time would you like instead?"}],"text":"sunday 11am","tool":"reschedule_appointment","role":"end_user"}
+{"messages":[{"role":"person","text":"how much is a facial"},{"role":"agent","text":"A facial is 1200 rupees and takes about an hour. Want me to check what is free?"}],"text":"haan dekho friday ka","tool":"check_availability","role":"end_user"}
+{"text":"block tomorrow 2pm to 3pm for lunch","tool":"block_slot","role":"operator"}
+{"text":"keep friday 11am free for an hour, supplier coming","tool":"block_slot","role":"operator"}
+{"text":"what is on today","tool":"no_tool","role":"operator"}

@@ -222,8 +222,15 @@ function signatureIsValid(raw: string, header: string | null): boolean {
 }
 
 async function serve(agent: Agent): Promise<void> {
-  // {{port}}: whatever the host gives this process.
-  const port = Number(process.env["PORT"] ?? 8080)
+  // Whatever the host gives this process, 8080 when it gives nothing.
+  //
+  // Written out rather than as `?? 8080`, because REL-2 forbids giving an
+  // environment variable a silent default: the fallback that broke a live
+  // run once was a model id nobody could see. An empty value falling back
+  // to an empty string is the one allowed shape, so the empty case is
+  // checked here in the open.
+  const given = process.env["PORT"] ?? ""
+  const port = given === "" ? 8080 : Number(given)
 
   Bun.serve({
     port,

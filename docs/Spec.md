@@ -806,7 +806,7 @@ A yes to 5 stops the flow: the skill says plainly that this is a stricter catego
 
 ## 22. Repo and release (G25)
 
-**REL-1.** One public repo under the MIT license, holding the core package, the skill, and a minimal example agent with two tools. The example exists for the README quickstart and the core's end to end tests. It isn't a real product.
+**REL-1.** One public repo under the MIT license, holding the core package, the skill, and one example agent, written by the skill rather than by hand. It carries enough tools of its own that routing actually runs (above `routingMinTools`), because an example below that threshold cannot demonstrate routing, cannot answer C8, and is not what the skill produces. The example exists for the README quickstart, the core's end to end tests and the measurements that need a real tool set. It isn't a real product.
 
 **REL-2.** `.env.example` lists every environment variable. No secret is ever committed, and a secret scan runs in CI and before every release.
 

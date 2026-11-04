@@ -138,6 +138,12 @@ Making someone an operator of an agent (ROLE-2), which needs the database:
   Never through chat. A person who has already written is promoted in
   place, so their history, facts and tasks stay theirs.
 
-Talking to the demo agent, which needs the database and an OpenRouter key:
+Talking to the demo agent, which needs the database, an OpenRouter key and
+`OPENBOX_SECRET`, because it has two irreversible tools and CONF-3 refuses
+to start one without a key to sign its confirm buttons:
 
-- `bun packages/core/src/cli/index.ts chat --dir examples/demo-agent` - the terminal channel. `examples/demo-agent/README.md` has the environment it needs. Inside chat, `:help` lists its commands.
+- `bun packages/core/src/cli/index.ts chat --dir examples/demo-agent` - the
+  terminal channel. It needs its own tables and its seed first, which
+  `examples/demo-agent/README.md` gives in order along with the rest of the
+  environment. `--as owner` talks to it as the operator. Inside chat,
+  `:help` lists its commands.

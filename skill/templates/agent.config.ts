@@ -45,7 +45,12 @@ export default defineConfig({
   brain: {
     id: "openrouter",
     model: "openai/gpt-4o-mini",
-    fallbacks: [{ id: "openrouter", model: "anthropic/claude-3.5-haiku" }],
+    // Checked against OpenRouter's own model list on 2026-11-04. The id
+    // here was `anthropic/claude-3.5-haiku`, which OpenRouter does not
+    // serve, so every agent written from this template had a fallback
+    // that could never catch anything. A fallback is worth having only
+    // if it exists, so this one is checked rather than remembered.
+    fallbacks: [{ id: "openrouter", model: "anthropic/claude-haiku-5.5" }],
   },
 
   // {{decision_model}}: what routing and the gate ask. Not the brain, and

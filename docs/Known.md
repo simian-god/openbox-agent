@@ -930,3 +930,42 @@ version, the build line goes out of the skill's handover, and C23 proves the
 install path for real. The copy behaviour goes with it: a published version is
 installed from the registry, and a core being edited is a different problem
 from a core being used.
+
+## K34. Two agents in one database cannot both migrate, because the ledger has no `agent_id`
+
+**Status:** open, worked around in the example. Found by T11.1 on 2026-11-04.
+
+**What happens.** `ob_migrations` is `name text primary key`, with a checksum
+and no `agent_id`. Agent migrations are recorded as `agent/<filename>`. The
+skill's template calls its first migration `0001_agent.sql`, so every agent it
+writes produces the same key. Put two of them in one database and the second
+`openbox migrate` stops with "The migration agent/0001_agent.sql has changed
+since it was applied. A migration that has already run must never be edited."
+
+Nothing is wrong with that message. It is doing its job: the name it was asked
+about really does hold different SQL from the one recorded. It just cannot know
+that they belong to two different agents.
+
+**What it costs.** DATA-1 says one database can hold several agents, and the
+whole `agent_id` scoping exists so that it can. This is the one place that
+promise does not hold, and it bites on the second agent rather than the first,
+which is the worst time to find it. A builder who followed the skill twice has
+two projects that each work alone and refuse to share a database.
+
+It also means an agent's migration filename is effectively global. A builder
+cannot know what another agent in the same database named its files.
+
+**What we did.** Found while rebuilding `examples/demo-agent` with the skill,
+because the test harness began applying the example's migrations and collided
+with the test that applies the skill's own template. The example's migration is
+named `0001_salon.sql` rather than `0001_agent.sql`, and says in its own header
+why. That is the workaround, not a fix: it is unique by luck rather than by
+construction, and two salons would collide again.
+
+**What would resolve it.** Key the ledger by agent as well as name. Either an
+`agent_id` column with the primary key on both, with core migrations under a
+reserved id, or recording an agent migration as `agent/<agentName>/<file>`,
+which needs `migrate` to know the config and is the smaller change. The first
+is a core migration and a DATA rule; the second is a naming change and a
+backfill. Both want deciding rather than assuming, because a database already
+holding rows under the old keys has to keep working.

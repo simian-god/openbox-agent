@@ -100,16 +100,18 @@ bun run check          # typecheck, format check, the whole suite
 and no network, because the core reaches the outside world only through
 providers that tests replace.
 
-To talk to an agent, copy `.env.example` to `.env`, add an OpenRouter key,
-and:
+To talk to an agent, copy `.env.example` to `.env` and add an OpenRouter
+key. The example agent needs its own tables and a seed before it can say
+anything useful, so `examples/demo-agent/README.md` gives the three
+commands in order. The last of them is:
 
 ```
 bun packages/core/src/cli/index.ts chat --dir examples/demo-agent
 ```
 
-`:help` inside chat lists its commands. `examples/demo-agent/README.md`
-has the environment it needs. No secret goes in config or in git: keys are
-read from the environment and listed in `.env.example`.
+`:help` inside chat lists its commands, and `--as owner` talks to it as
+the salon owner rather than a customer. No secret goes in config or in
+git: keys are read from the environment and listed in `.env.example`.
 
 To build an agent of your own, install the skill and run `/openboxagent`
 in Claude Code or Codex. It interviews you, writes the whole project, and

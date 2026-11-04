@@ -34,6 +34,10 @@ async function chat(
       SUPABASE_SERVICE_ROLE_KEY: envOr("SUPABASE_SERVICE_ROLE_KEY", localApiKey("service_role")),
       // Enough to build the brain. Nothing here ever calls it.
       OPENROUTER_API_KEY: "sk-not-used-by-this-test",
+      // CONF-3: the example has two irreversible tools since T11.1, and
+      // an agent with one refuses to start without a secret to sign its
+      // confirm buttons with. A real builder sets this too.
+      OPENBOX_SECRET: "cli-chat-test-secret",
     },
   })
 
@@ -51,8 +55,8 @@ describeDatabase("the openbox chat executable", () => {
 
     expect(err).toBe("")
     expect(code).toBe(0)
-    expect(out).toContain("openbox chat - demo-restaurant")
-    expect(out).toContain("1 tool loaded")
+    expect(out).toContain("openbox chat - demo-salon")
+    expect(out).toContain("8 tools loaded")
   }, 60_000)
 
   // LEARN-3: the builder's choice was that no builderChannel means no

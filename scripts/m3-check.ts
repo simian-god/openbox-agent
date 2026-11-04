@@ -78,6 +78,12 @@ export async function runM3Check(dir: string = DEMO): Promise<Item[]> {
           },
           prompt: demo.prompt,
           tools: demo.tools,
+          // CONF-3: since T11.1 the example has two irreversible tools,
+          // and an agent with one refuses to start without a secret to
+          // sign its confirm buttons with. C3 is about swapping the
+          // decision model by config alone, so this is scaffolding and
+          // not part of what is being measured.
+          secret: "m3-check-secret",
         })
 
         detail.push(

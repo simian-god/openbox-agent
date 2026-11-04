@@ -27,7 +27,9 @@ import type { LabeledExample } from "../../src/tune/index.ts"
 import type { Brain } from "../../src/providers/brains/types.ts"
 import { join } from "node:path"
 
-const FIXTURE = join(import.meta.dir, "..", "fixtures", "routing-agent")
+const ROOT = join(import.meta.dir, "..", "..", "..", "..")
+const FIXTURES = join(import.meta.dir, "..", "fixtures")
+const FIXTURE = join(FIXTURES, "routing-agent")
 
 function tool(name: string, risk: Risk = "read"): Tool {
   return defineTool({
@@ -479,10 +481,22 @@ describe("C8: the fixture it is measured on", () => {
   })
 
   test("C8: it refuses an agent routing never runs for", async () => {
-    // The demo agent, which is the case this guard exists for.
-    const demo = join(import.meta.dir, "..", "..", "..", "..", "examples", "demo-agent")
-    const loaded = await loadForC8(demo)
-
+    // Until T11.1 this pointed at `examples/demo-agent`, which had one
+    // tool, and asserted only that it was small. That was a premise and
+    // not a behaviour: it would have passed if the refusal were deleted.
+    // The demo agent is a real agent now, so the small case is a fixture
+    // of its own and this runs the command that has to refuse it.
+    const small = join(FIXTURES, "one-tool-agent")
+    const loaded = await loadForC8(small)
     expect(loaded.tools.length).toBeLessThanOrEqual(loaded.config.routingMinTools)
+
+    const ran = Bun.spawnSync(["bun", "run", "c8", "--dir", small], { cwd: ROOT })
+    const said = new TextDecoder().decode(ran.stdout) + new TextDecoder().decode(ran.stderr)
+
+    // It stops, and it says why in words the builder can act on, rather
+    // than reporting a measurement of nothing.
+    expect(ran.exitCode).not.toBe(0)
+    expect(said).toContain("routing never runs")
+    expect(said).toContain("C8 needs an agent routing actually applies to")
   })
 })

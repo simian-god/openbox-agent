@@ -12,7 +12,21 @@ import { describe, beforeAll, afterAll } from "bun:test"
 import { createHmac } from "node:crypto"
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 import { envOr } from "../../src/env.ts"
+import { join } from "node:path"
 import { migrate } from "../../src/migrate/index.ts"
+
+/** The example agent's own tables (REL-1). */
+const EXAMPLE_MIGRATIONS = join(
+  import.meta.dir,
+  "..",
+  "..",
+  "..",
+  "..",
+  "examples",
+  "demo-agent",
+  "db",
+  "migrations",
+)
 
 /** What `supabase start` serves. Matches [db].port in supabase/config.toml. */
 export const LOCAL_DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
@@ -88,9 +102,17 @@ export function ensureSchema(sql: SQL): Promise<void> {
 }
 
 async function applySchema(sql: SQL): Promise<void> {
+  // The core's tables, and the example agent's own.
+  //
+  // The example's are here because REL-1 says it is what the core's end
+  // to end tests run against, and since T11.1 it is a real agent with
+  // three tables of its own. Without them an integration test can load
+  // the agent but cannot run a single one of its tools, which is most of
+  // what there is to test. They are reset and RLS checked like any other.
+  //
   // migrate ends by telling PostgREST to reload, so there is nothing to
   // notify here. What is left is knowing when the reload has landed.
-  await migrate({ sql })
+  await migrate({ sql, agentMigrationsDir: EXAMPLE_MIGRATIONS })
   await waitForRest(await tablesIn(sql))
 }
 

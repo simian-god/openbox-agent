@@ -158,7 +158,7 @@ it, so the lawyer conversation is no longer pending either (Known K15).
 
 | Task | What | Status | Date | Note |
 |---|---|---|---|---|
-| T11.1 | Rebuild `examples/demo-agent` with `/openboxagent new`, keeping only what the skill wrote | todo | | |
+| T11.1 | Rebuild `examples/demo-agent` with `/openboxagent new`, keeping only what the skill wrote | doing | | Started 2026-11-04. The example is rebuilt and the whole suite is green, 1681 pass 0 fail across 88 files, and `bun run m3-check` passes all four items for the first time since 2026-10-22, so K13 closes. Committed at this point rather than at the end, because the work was worth securing. **Left to do:** the probe round, one live end to end run against the rebuilt agent, and closing the M3 check row. | | |
 | T11.2 | evals-agent adapter for the demo agent using only injected dependencies | todo | | |
 | T11.3 | README and quickstart, tested on a fresh clone, plus a secret scan | todo | | |
 | T11.4 | Trace report at zero uncovered Spec IDs; CI now fails on any gap | todo | | |
