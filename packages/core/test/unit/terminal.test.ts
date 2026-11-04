@@ -180,15 +180,67 @@ describe("SKILL-6: the channel", () => {
       idempotencyKey: "k",
     })
     expect(channel.buttons()).toEqual(BUTTONS)
+  })
 
-    // A later message with no buttons clears them, so a stale number
-    // cannot tap something the person can no longer see.
+  test("CONF-7: a reply sent after the confirm does not take the buttons away", async () => {
+    // Found by building an agent with the skill and trying to cancel a
+    // booking in `openbox chat` (the M10 check, 2026-11-04). The gate
+    // holds an irreversible call, the core sends the confirm with its two
+    // buttons, and then the brain's own reply goes out in the same turn.
+    // While a later message cleared the buttons, that reply revoked the
+    // confirmation every time, so typing 1 was read as a message, the
+    // agent asked again, and the action could never be confirmed at all.
+    //
+    // A message with no buttons is not an offer of new buttons, so it is
+    // not a revocation either. Tapping something already resolved is
+    // refused by the core, which is where that belongs: CONF-5 decides a
+    // second resolve and CONF-8 ignores a cancel for something that has
+    // run.
+    const channel = terminalChannel({ io: fakeIo() })
+
     await channel.sender.send({
       channel: TERMINAL_CHANNEL,
       channelUserId: "local",
-      text: "Done.",
+      text: "Cancel your haircut on sunday at 17:00?",
+      buttons: BUTTONS,
+      idempotencyKey: "k",
+    })
+    await channel.sender.send({
+      channel: TERMINAL_CHANNEL,
+      channelUserId: "local",
+      text: "I have asked you to confirm.",
       idempotencyKey: "k2",
     })
-    expect(channel.buttons()).toEqual([])
+
+    expect(channel.buttons()).toEqual(BUTTONS)
+    expect(readLine("1", channel.buttons())).toEqual({
+      kind: "tap",
+      label: "Confirm",
+      payload: "confirm:abc",
+    })
+  })
+
+  test("CONF-7: a new set of buttons replaces the one before it", async () => {
+    // What the clearing was really for: a number must not tap an offer
+    // the person can no longer see. A newer offer still takes over.
+    const channel = terminalChannel({ io: fakeIo() })
+    const later = [{ label: "Yes", payload: "confirm:second" }]
+
+    await channel.sender.send({
+      channel: TERMINAL_CHANNEL,
+      channelUserId: "local",
+      text: "first?",
+      buttons: BUTTONS,
+      idempotencyKey: "k",
+    })
+    await channel.sender.send({
+      channel: TERMINAL_CHANNEL,
+      channelUserId: "local",
+      text: "second?",
+      buttons: later,
+      idempotencyKey: "k2",
+    })
+
+    expect(channel.buttons()).toEqual(later)
   })
 })

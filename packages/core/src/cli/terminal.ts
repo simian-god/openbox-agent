@@ -147,9 +147,21 @@ export function terminalChannel(options: TerminalChannelOptions): TerminalChanne
     capabilities: () => CAPABILITIES,
 
     async send(out: Outbound) {
-      // Only what was offered last can be tapped, so a stale number
-      // cannot pick something the person can no longer see.
-      buttons = out.buttons ?? []
+      // Only the newest offer can be tapped, so a stale number cannot
+      // pick something the person can no longer see.
+      //
+      // A message with no buttons is not a newer offer, so it leaves the
+      // one standing. It has to: the core sends a confirmation and its
+      // buttons, and then the brain's own reply goes out in the same
+      // turn. While any later message cleared them, that reply revoked
+      // every confirmation before the person could answer it, and an
+      // irreversible action could not be confirmed at all in chat. Found
+      // by the M10 check on 2026-11-04.
+      //
+      // Tapping something already resolved is the core's to refuse, and
+      // it does: CONF-5 decides a second resolve, CONF-8 ignores a cancel
+      // for something that has run, and a pending action expires.
+      if (out.buttons !== undefined && out.buttons.length > 0) buttons = out.buttons
       io.write(`${speaker}> ${formatOutbound(out)}\n`)
       sent++
       return { status: "sent" as const, channelMessageId: `${sessionId}-out-${sent}` }
@@ -184,6 +196,11 @@ export function terminalChannel(options: TerminalChannelOptions): TerminalChanne
           await command(agent, input.name)
           continue
         }
+
+        // One tap is one tap: the offer is taken down as it is used, so
+        // the same number typed twice is a message rather than a second
+        // attempt at an action.
+        if (input.kind === "tap") buttons = []
 
         received++
         await agent.receiveAndWait({
