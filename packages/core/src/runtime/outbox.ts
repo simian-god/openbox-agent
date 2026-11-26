@@ -288,6 +288,18 @@ export function createOutbox(options: OutboxOptions): Outbox {
           ).toISOString(),
         })
       }
+      // LEARN-1 and C13: flagged, now that it has stopped being retried.
+      // Not on the retrying branch above: a send about to be tried again
+      // is not yet unaccounted for, and flagging it would put a row in
+      // the digest for something that went on to succeed.
+      await events.about({ personId: row.person_id, ...turnOf(row) }).flag("send_unknown", {
+        outboxId: row.id,
+        kind: row.kind,
+        channel: row.channel,
+        attempts,
+        error: message,
+        why: "the channel never said whether this arrived",
+      })
       return finish(row, { status: "unknown", attempts, error: message })
     }
 

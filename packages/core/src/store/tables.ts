@@ -75,6 +75,8 @@ export const FLAG_KINDS = [
   "step_cap",
   "confirmation_rejected",
   "send_blocked",
+  // C13: a send whose outcome nobody can account for (migration 0016).
+  "send_unknown",
   "operator",
 ] as const
 

@@ -228,6 +228,44 @@ describeDatabase("the outbox", (sql) => {
     expect(await agent.store.events.count({ name: "send_failed" })).toBe(0)
   })
 
+  test("LEARN-1: a send nobody can account for is flagged, not only recorded", async () => {
+    // This was Known K7, open since T2.5 and due to close at M9, which
+    // came and went without closing it. T11.10 resolved it and the row
+    // has left Known.md. C13's last clause asks for a send whose
+    // outcome is unknown to be flagged. The event was always recorded;
+    // LEARN-1 had no kind for it, so nothing reached the weekly digest or
+    // `review`, which are what read flags.
+    //
+    // The builder's decision on 2026-11-26 was the kind rather than a
+    // Spec change, because this is precisely the thing somebody needs
+    // told: a message that may or may not have arrived, which nobody is
+    // waiting for and nothing else would ever mention.
+    const sender = scriptedSender(["throw"])
+    const agent = agentWith(sender)
+
+    await agent.receiveAndWait(hello())
+
+    const flags = await agent.store.flags.list({ kind: "send_unknown" })
+    expect(flags).toHaveLength(1)
+    expect(flags[0]?.detail).toMatchObject({ kind: "reply", attempts: 1 })
+    expect(flags[0]?.person_id).not.toBeNull()
+  })
+
+  test("LEARN-1: a send that is about to be tried again is not flagged yet", async () => {
+    // On a channel that can take the same send twice the outcome is not
+    // yet unaccounted for: it is being retried. Flagging here would put a
+    // row in the digest for something that went on to succeed.
+    const sender = scriptedSender(["throw", { status: "sent", channelMessageId: "ok" }], {
+      idempotentSends: true,
+    })
+    const agent = agentWith(sender)
+
+    await agent.receiveAndWait(hello())
+
+    expect((await agent.store.outbox.list())[0]?.status).toBe("sent")
+    expect(await agent.store.flags.count({ kind: "send_unknown" })).toBe(0)
+  })
+
   test("SEND-2: a channel that can take the same send twice does retry an unknown one", async () => {
     // `idempotentSends` is what that capability is for: on such a channel
     // a repeat cannot be seen by the person, so trying again is safe.

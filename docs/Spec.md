@@ -625,6 +625,7 @@ agent.trigger({ personId, event: "order_ready", data: { ... }, urgent? })
 | `step_cap` | LOOP-9 fired. |
 | `confirmation_rejected` | CONF-4 rejected a confirm. |
 | `send_blocked` | A message could not be sent because of a channel rule, such as free text outside the channel's window (PRO-3). |
+| `send_unknown` | A send's outcome is unknown and it is not being tried again: the channel never said whether it arrived (SEND-1, C13). Not raised while a retry is still to come, since the outcome is not yet unaccounted for. |
 | `operator` | An operator used `flag`. |
 
 **LEARN-2.** Every turn stores its version ID: a hash of `prompt.md`, every tool's name, description, conditions, schema, risk and roles, the config without secrets, and the core package version.

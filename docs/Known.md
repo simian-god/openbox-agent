@@ -103,23 +103,6 @@ and T11.5, which publishes.
 
 ---
 
-## K7. C13 asks for a timed out send to be flagged, and flags do not exist
-
-**Status:** open. Closed at M9, or by a Spec change.
-
-**What happens.** C13's last clause says a send whose outcome is unknown is
-flagged. SEND-2 records it as a `send_unknown` event, which is not a flag. T3.5
-built the `flags` table, so the table is no longer what is missing: LEARN-1's
-list of kinds has no kind for an unknown send, and the outbox raises no flag.
-
-**What it costs.** The M2 check cannot claim C13 in full. It was noted on T2.5
-rather than quietly passed.
-
-**What would resolve it.** Either LEARN-1 gains a kind for it and M9 raises the
-flag, or C13 is satisfied by the event and the Spec says so.
-
----
-
 ## K8. Jev's own API cannot be live tested, and the route that can is alpha
 
 **Status:** open, accepted.
