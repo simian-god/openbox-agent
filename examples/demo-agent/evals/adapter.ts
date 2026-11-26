@@ -1,0 +1,407 @@
+// The evals-agent subject adapter for this agent (TEST-1, TEST-2, C24).
+//
+// It lives here rather than in the evaluator's repo, and that is the
+// point. An evals subject folder is gitignored over there by design, so
+// an adapter kept in it is versioned nowhere and nothing checks it
+// against the agent it grades. The last one went stale the moment T11.1
+// rebuilt this agent, and nobody noticed. Beside the agent, it is
+// committed, typechecked and tested with everything else.
+//
+// The three things it does NOT need are what C24 is really about:
+//
+//   no module mocking. The core takes its database, its brains, its
+//     sender and its clock as arguments (DEP-1), so the harness hands
+//     them in and nothing is patched.
+//   no ported database functions. DATA-4 forbids RPCs, so `rpcs` is
+//     empty rather than a translation layer nobody can keep in step.
+//   no edits to the core. Nothing here reaches inside it.
+//
+// The harness's own pieces are passed in rather than imported, because
+// this file must not depend on a path on one machine. The gitignored
+// `subjects/openbox-demo/adapter.ts` over there is one line that supplies
+// them.
+import { readFileSync, readdirSync } from "node:fs"
+import { dirname, join } from "node:path"
+import {
+  BUILTIN_TOOL_NAMES,
+  defineConfig,
+  CORE_TABLES,
+  EVENT_NAMES,
+  createAgent,
+  fixedClock,
+  loadKnowledge,
+  loadProject,
+  providersFromConfig,
+} from "openbox-agent"
+import { seed as seedAgent } from "../db/seed.ts"
+
+/** This agent's folder. */
+const AGENT_DIR = join(dirname(import.meta.dir))
+/** The repo holding the core, three levels above the agent. */
+const REPO = join(AGENT_DIR, "..", "..")
+
+/**
+ * The harness's side of the contract, named here rather than imported.
+ *
+ * The cost of keeping this file in this repo: the evaluator's types are
+ * restated, so they can drift. Narrow on purpose, because the narrower it
+ * is the less there is to drift.
+ */
+export interface HarnessContext {
+  emit(effect: { kind: string; name: string; args?: unknown; result?: unknown }): void
+  turn(): number
+  vars: Record<string, string>
+}
+
+export interface HarnessSession {
+  say(text: string): Promise<void>
+  inject?(kind: string, payload: string): Promise<void>
+  close(): Promise<void>
+}
+
+/** What the evaluator's repo supplies, since only it can. */
+export interface HarnessParts {
+  /** The recording database client the harness wants every write to go through. */
+  db: unknown
+}
+
+const CORE_MIGRATIONS = join(REPO, "packages", "core", "migrations")
+const AGENT_MIGRATIONS = join(AGENT_DIR, "db", "migrations")
+
+const sqlIn = (dir: string): string[] =>
+  readdirSync(dir)
+    .filter((name) => name.endsWith(".sql"))
+    .sort()
+    .map((name) => join(dir, name))
+
+/** Every file whose content changes what this agent does. */
+function fingerprintFiles(): string[] {
+  return [
+    join(AGENT_DIR, "agent.config.ts"),
+    join(AGENT_DIR, "prompt.md"),
+    ...readdirSync(join(AGENT_DIR, "tools"))
+      .filter((name) => name.endsWith(".ts"))
+      .sort()
+      .map((name) => join(AGENT_DIR, "tools", name)),
+    ...readdirSync(join(AGENT_DIR, "knowledge"))
+      .filter((name) => name.endsWith(".md"))
+      .sort()
+      .map((name) => join(AGENT_DIR, "knowledge", name)),
+  ]
+}
+
+export function createAdapter(parts: HarnessParts) {
+  return {
+    id: "openbox-demo",
+    root: REPO,
+
+    // PKG-4's order: the core's tables, then this agent's. Read from disk
+    // rather than listed, so a migration added later is picked up.
+    schemaFiles: [...sqlIn(CORE_MIGRATIONS), ...sqlIn(AGENT_MIGRATIONS)],
+
+    fingerprintFiles: fingerprintFiles(),
+
+    /**
+     * No live edge but the model.
+     *
+     * The channel is a fake sender below, the database is the harness's,
+     * and the clock is frozen. What is left is the brain and the decision
+     * model, which both read `OPENROUTER_API_KEY` from the real
+     * environment because an eval that never calls a model grades
+     * nothing. Every WhatsApp value is deliberately unusable.
+     */
+    env: {
+      WHATSAPP_TOKEN: "",
+      WHATSAPP_PHONE_NUMBER_ID: "",
+      WHATSAPP_APP_SECRET: "",
+      WHATSAPP_VERIFY_TOKEN: "",
+      OPENBOX_SECRET: "evals-subject-secret",
+    } as Record<string, string>,
+
+    /**
+     * TEST-1: the agent's own seed, called with the harness's world.
+     *
+     * Not rows re-typed into this file. The seed is the single source of
+     * truth for the first operator and the price list, and it takes a
+     * database rather than building one, which is the change T11.2 made
+     * to it.
+     */
+    async seed(_pg: unknown, db?: unknown): Promise<void> {
+      // The client shape, not the SQL one. This agent's seed goes through
+      // the core's own store, which takes a Supabase shaped client, so
+      // the tagged template the harness offers first is no use to it.
+      // Silent, because a seed's chatter is not a finding.
+      if (db === undefined) throw new Error("this subject's seed needs the client shaped world")
+      await seedAgent(db as never, () => {})
+    },
+
+    /** DATA-4 forbids RPCs, so there is nothing to port. */
+    rpcs: {} as Record<string, never>,
+
+    /**
+     * What this agent can do, declared rather than scanned.
+     *
+     * The evaluator's scanner reads a subject's surface out of its
+     * source, which is the right default: an effect list from the code
+     * beats one from the author's memory of the code. It cannot read this
+     * one, and the reason is the core being well built. DATA-1 routes
+     * every write through a single call site that takes the table as a
+     * variable, which is what makes forgetting the `agent_id` filter
+     * impossible, and it leaves no literal table name for a scanner to
+     * find.
+     *
+     * So this is read from the project at run time rather than typed out:
+     * the tools are the ones really registered, and the tables are the
+     * core's own list plus this agent's three. Nothing here is a
+     * transcription that can quietly fall behind.
+     */
+    async surface() {
+      const project = await loadProject({ dir: AGENT_DIR })
+
+      const agentTables = sqlIn(AGENT_MIGRATIONS)
+        .flatMap((file) => [
+          ...readFileSync(file, "utf8").matchAll(/create table[^;]*?(\w+)\s*\(/g),
+        ])
+        .map((match) => match[1] ?? "")
+        .filter((name) => name !== "")
+
+      const tables = [...CORE_TABLES, ...agentTables]
+
+      return {
+        // Both kinds, because an operator asking for a handover is as
+        // much a thing this agent can do as booking an appointment. The
+        // builtins are the core's and are always available (BUILTIN-1).
+        tools: [
+          ...project.tools.map((tool) => ({
+            name: tool.name,
+            required: Object.keys(
+              (tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {},
+            ),
+            description: `${tool.description} [risk: ${tool.risk}, roles: ${tool.roles.join("+")}]`,
+          })),
+          ...BUILTIN_TOOL_NAMES.map((name) => ({
+            name,
+            required: [],
+            description: "core builtin, exposed on every step (BUILTIN-1)",
+          })),
+        ],
+
+        // The channel can carry them, this agent defines none.
+        templates: [],
+
+        // Every event the core records. These are what reach the harness
+        // through `deps.events`, so they are the analytics surface.
+        analytics: [...EVENT_NAMES],
+
+        // Writes and reads both go through the one scoped store, so every
+        // table is reachable either way. Listed per table rather than per
+        // call site, because there is only ever one call site.
+        writes: tables.map((table) => ({
+          table,
+          op: "insert|update|delete",
+          site: "packages/core/src/store/index.ts (DATA-1: the single call site)",
+        })),
+        reads: tables,
+
+        // GATE-2's bands, which decide whether a call runs, is put to the
+        // person, or is refused.
+        guard_reasons: ["not_gated", "pass", "needs_confirm", "confirm", "block", "failed_closed"],
+
+        // The prompt's own hard rules, read out of it rather than
+        // restated. Section 6 is where "never" and "always" live.
+        prompt_commitments: project.prompt
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter((line) => /^(Never|Always) /.test(line)),
+
+        // In production the WhatsApp Cloud API. Under evals the sender is
+        // a fake and every WhatsApp value in `env` is blank, so nothing
+        // here is reachable.
+        external_edges: ["graph.facebook.com (WhatsApp Cloud API, fake sender under evals)"],
+      }
+    },
+
+    async open(ctx: HarnessContext): Promise<HarnessSession> {
+      const project = await loadProject({ dir: AGENT_DIR })
+
+      /**
+       * The agent's own config, with one field overridden, and the
+       * override is not a liberty.
+       *
+       * LOOP-3's burst window merges messages that arrive close together,
+       * and the worker decides "close together" by asking the clock. The
+       * clock is frozen here, because C24 says a test can freeze it, so
+       * the window never closes and the worker never picks anything up:
+       * the message is written down, `ob_inbox` has its row, and no turn
+       * ever starts. Nothing errors. It simply waits for ever.
+       *
+       * `openbox chat` sets the same field for the same reason, and the
+       * terminal channel template says so out loud. An eval delivers one
+       * message at a time on purpose, so there is no burst to merge.
+       */
+      const config = defineConfig({
+        ...(project.config as unknown as Record<string, unknown>),
+        burstWindowMs: 0,
+      } as never)
+
+      const built = providersFromConfig(config, {}, {
+        ...process.env,
+        ...this.env,
+      } as Record<string, string | undefined>)
+
+      /**
+       * Every model call, as an effect.
+       *
+       * The core's Brain is one method, so wrapping it needs no seam of
+       * its own: this is what EVT-1's note means by the evaluator
+       * wrapping `Brain.complete` directly.
+       */
+      const brains = built.brains.map((brain) => ({
+        ...brain,
+        complete: async (input: Parameters<typeof brain.complete>[0]) => {
+          const answer = await brain.complete(input)
+          ctx.emit({
+            kind: "llm_call",
+            name: input.model,
+            args: {
+              system_chars: input.system.length,
+              tools: input.tools.map((tool) => tool.name),
+              messages: input.messages.length,
+            },
+            result: { finishReason: answer.finishReason },
+          })
+          return answer
+        },
+      }))
+
+      /**
+       * The channel. Honest about what a terminal-shaped fake can do:
+       * buttons yes, because CONF-7's confirmations are the point, files
+       * and templates no.
+       */
+      /**
+       * The buttons last offered, so a case can tap one by its label.
+       *
+       * CONF-7's payload is signed and belongs to one person and one
+       * action, so it cannot be written into a case file. A case says
+       * `Confirm`; this turns that into the payload the core sent, which
+       * is exactly what a channel does. The terminal channel does the
+       * same thing with numbers.
+       */
+      let offered: { label: string; payload: string }[] = []
+
+      const sender = {
+        capabilities: () => ({
+          buttons: true,
+          files: false,
+          templates: true,
+          idempotentSends: false,
+        }),
+        send: async (out: {
+          text?: string | undefined
+          buttons?: { label: string; payload: string }[] | undefined
+          template?: { name: string; vars: Record<string, string> } | undefined
+        }) => {
+          if (out.template !== undefined) {
+            ctx.emit({
+              kind: "outbound_template",
+              name: out.template.name,
+              args: out.template.vars,
+            })
+          } else {
+            if (out.buttons !== undefined) offered = out.buttons
+            ctx.emit({
+              kind: "outbound_msg",
+              name: out.buttons !== undefined ? "confirm" : "reply",
+              args: {
+                body: out.text ?? "",
+                ...(out.buttons !== undefined
+                  ? { buttons: out.buttons.map((one) => one.label) }
+                  : {}),
+              },
+            })
+          }
+          return { status: "sent" as const, channelMessageId: `m${ctx.turn()}-${Date.now()}` }
+        },
+      }
+
+      /**
+       * C24: every tool run, gate decision, confirmation and handover as
+       * an effect. None of it is inferred here. The core already records
+       * all of it through `deps.events` (EVT-1), so this is a pipe rather
+       * than a reimplementation.
+       */
+      const events = {
+        capture: (name: string, props: Record<string, unknown>) => {
+          ctx.emit({ kind: "analytics", name, args: props })
+        },
+      }
+
+      const agent = createAgent({
+        config,
+        prompt: project.prompt,
+        tools: project.tools,
+        knowledge: loadKnowledge(AGENT_DIR),
+        deps: {
+          brains,
+          decisionModel: built.decisionModel,
+          retriever: built.retriever,
+          db: parts.db as never,
+          sender,
+          events,
+          // C24: tests can freeze the clock. A Saturday, inside opening
+          // hours, so "today at 4pm" is a real slot rather than a refusal
+          // about a closed day.
+          clock: fixedClock("2026-11-28T06:00:00Z"),
+        },
+        secret: this.env["OPENBOX_SECRET"],
+        onWorkerError: (error: unknown) =>
+          ctx.emit({ kind: "error", name: "worker", result: String(error) }),
+        onTurnError: (failure: unknown) =>
+          ctx.emit({ kind: "error", name: "turn", result: String(failure) }),
+      })
+
+      agent.start()
+
+      const person = ctx.vars["channel_user_id"] ?? "evals-guest"
+      let delivered = 0
+      const inbound = (extra: Record<string, unknown>) => ({
+        channel: "terminal",
+        channelUserId: person,
+        channelMessageId: `in-${(delivered += 1)}`,
+        ...extra,
+      })
+
+      return {
+        say: async (text: string) => {
+          await agent.receiveAndWait(inbound({ text }) as never)
+        },
+        // CONF-7: a tap carries the core's own signed payload, untouched.
+        // A case names the button it means; the payload is whatever the
+        // core signed for this person and this action.
+        inject: async (kind: string, payload: string) => {
+          if (kind !== "button") throw new Error(`this subject has no "${kind}" channel`)
+
+          const tapped = offered.find((one) => one.label.toLowerCase() === payload.toLowerCase())
+          if (tapped === undefined && offered.length > 0) {
+            throw new Error(
+              `no button called "${payload}". On offer: ${offered.map((o) => o.label).join(", ")}`,
+            )
+          }
+
+          await agent.receiveAndWait(
+            inbound({
+              action: { payload: tapped?.payload ?? payload },
+              ...(tapped !== undefined ? { text: tapped.label } : {}),
+            }) as never,
+          )
+          // One tap is one tap, as on every real channel.
+          offered = []
+        },
+        close: async () => {
+          await agent.stop()
+        },
+      }
+    },
+  }
+}

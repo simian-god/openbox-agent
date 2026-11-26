@@ -78,7 +78,7 @@ export default defineTool({
 
     const span = spanFor(when.at, args.minutes)
 
-    const window = windowOn(ctx.time, args.day)
+    const window = windowOn(ctx.time, ctx.clock.now(), args.day)
     const range =
       window === null
         ? undefined

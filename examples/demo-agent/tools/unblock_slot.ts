@@ -88,7 +88,7 @@ export default defineTool({
     if (block === null) {
       // The refusal is also the listing, so a wrong guess tells the owner
       // what the day actually holds instead of just saying no.
-      const window = windowOn(ctx.time, args.day)
+      const window = windowOn(ctx.time, ctx.clock.now(), args.day)
       const onThatDay =
         window === null
           ? []

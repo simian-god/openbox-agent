@@ -104,7 +104,7 @@ export default defineTool({
 
     // `isOpen` is not the question: a 120 minute colour starting at 19:00
     // begins open and ends an hour after the salon shuts.
-    if (!fitsInOpeningHours(ctx.time, args.day, span)) {
+    if (!fitsInOpeningHours(ctx.time, ctx.clock.now(), args.day, span)) {
       const next = ctx.time.nextOpen(when.at)
       return {
         ok: false,
@@ -113,7 +113,7 @@ export default defineTool({
       }
     }
 
-    const window = windowOn(ctx.time, args.day)
+    const window = windowOn(ctx.time, ctx.clock.now(), args.day)
     const range =
       window === null
         ? undefined

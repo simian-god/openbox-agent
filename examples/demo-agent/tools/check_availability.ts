@@ -84,7 +84,7 @@ export default defineTool({
       }
     }
 
-    const anchor = anchorOf(ctx.time, args.day)
+    const anchor = anchorOf(ctx.time, ctx.clock.now(), args.day)
     if (anchor === null) {
       return { ok: false, why: `I could not read "${args.day}" as a day. Ask for a day plainly.` }
     }
@@ -101,7 +101,7 @@ export default defineTool({
       }
     }
 
-    const window = windowOn(ctx.time, args.day)
+    const window = windowOn(ctx.time, ctx.clock.now(), args.day)
     if (window === null) {
       return { ok: false, why: "I could not read that day's opening hours. Fetch the owner." }
     }

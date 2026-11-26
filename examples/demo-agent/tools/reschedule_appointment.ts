@@ -138,7 +138,7 @@ export default defineTool({
     }
 
     const span = spanFor(when.at, service.duration_min)
-    if (!fitsInOpeningHours(ctx.time, args.new_day, span)) {
+    if (!fitsInOpeningHours(ctx.time, ctx.clock.now(), args.new_day, span)) {
       const next = ctx.time.nextOpen(when.at)
       return {
         ok: false,
@@ -147,7 +147,7 @@ export default defineTool({
       }
     }
 
-    const window = windowOn(ctx.time, args.new_day)
+    const window = windowOn(ctx.time, ctx.clock.now(), args.new_day)
     const range =
       window === null
         ? undefined

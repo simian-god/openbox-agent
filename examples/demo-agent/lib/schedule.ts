@@ -97,15 +97,39 @@ export const STEP_MIN = 30
  * and noon is inside every range this salon opens, so the anchor is
  * never the ambiguous case. Only the date is used.
  */
-export function anchorOf(time: TimeHelpers, day: Day): Date | null {
-  const got = time.resolve(`${day} 12:00`)
+export function anchorOf(time: TimeHelpers, now: Date, day: Day): Date | null {
+  // A bare weekday always resolves forwards, so "saturday" asked on a
+  // Saturday means the next one. For a day word that is today's own
+  // weekday that is the wrong reading twice over: the person means
+  // today, and resolving it as next week silently moves every opening
+  // hour with it. "today" does not forward-date, so say "today".
+  const weekday = (time.format(now).split(" ")[0] ?? "").toLowerCase()
+  const phrase = day === weekday ? "today" : day
+
+  const got = time.resolve(`${phrase} 12:00`)
   return got.kind === "exact" ? got.at : null
 }
 
-/** The instant a wall clock time falls on, on the day a word names. */
-export function instantOn(time: TimeHelpers, day: Day, hhmm: string): Date | null {
-  const got = time.resolve(`${day} ${hhmm}`)
-  return got.kind === "exact" ? got.at : null
+/**
+ * The instant a wall clock time falls on, on the day a word names.
+ *
+ * Derived from the anchor by offset rather than resolved on its own.
+ * Resolving each boundary separately is what broke this: asked on a
+ * Saturday at 11:30, "saturday 20:00" was still today while "saturday
+ * 10:00" had gone and jumped a week, so a day's opening hours came out
+ * as "next week 10:00 until today 20:00" and nothing fitted inside it.
+ * An evals run with the clock frozen on a Saturday is what found it;
+ * every live conversation had asked about a day still ahead, where the
+ * two boundaries agree.
+ *
+ * The offset is wall clock minutes, which is exact in a zone with no
+ * daylight saving. In a zone that has it, a range spanning the change
+ * would be an hour out, and this agent's zone does not.
+ */
+export function instantOn(time: TimeHelpers, now: Date, day: Day, hhmm: string): Date | null {
+  const anchor = anchorOf(time, now, day)
+  if (anchor === null) return null
+  return new Date(anchor.getTime() + (minutesOf(hhmm) - 12 * 60) * 60_000)
 }
 
 export interface Span {
@@ -130,13 +154,13 @@ export function spanOf(row: { starts_at: string; ends_at: string }): Span {
  * 120 minute colour starting at 19:00 begins while the salon is open and
  * ends an hour after it shuts.
  */
-export function fitsInOpeningHours(time: TimeHelpers, day: Day, span: Span): boolean {
-  const anchor = anchorOf(time, day)
+export function fitsInOpeningHours(time: TimeHelpers, now: Date, day: Day, span: Span): boolean {
+  const anchor = anchorOf(time, now, day)
   if (anchor === null) return false
 
   for (const [open, close] of time.rangesOn(anchor)) {
-    const from = instantOn(time, day, open)
-    const until = instantOn(time, day, close)
+    const from = instantOn(time, now, day, open)
+    const until = instantOn(time, now, day, close)
     if (from === null || until === null) continue
     if (span.start.getTime() >= from.getTime() && span.end.getTime() <= until.getTime()) {
       return true
@@ -146,15 +170,20 @@ export function fitsInOpeningHours(time: TimeHelpers, day: Day, span: Span): boo
 }
 
 /** Every slot start a service of this length could use on this day. */
-export function candidateSlots(time: TimeHelpers, day: Day, durationMin: number): Date[] {
-  const anchor = anchorOf(time, day)
+export function candidateSlots(
+  time: TimeHelpers,
+  now: Date,
+  day: Day,
+  durationMin: number,
+): Date[] {
+  const anchor = anchorOf(time, now, day)
   if (anchor === null) return []
 
   const out: Date[] = []
   for (const [open, close] of time.rangesOn(anchor)) {
     const last = minutesOf(close) - durationMin
     for (let minutes = minutesOf(open); minutes <= last; minutes += STEP_MIN) {
-      const at = instantOn(time, day, clockOf(minutes))
+      const at = instantOn(time, now, day, clockOf(minutes))
       if (at !== null) out.push(at)
     }
   }
@@ -177,11 +206,13 @@ export function freeSlots(options: {
   durationMin: number
   busy: Span[]
 }): Date[] {
-  return candidateSlots(options.time, options.day, options.durationMin).filter((start) => {
-    if (start.getTime() <= options.now.getTime()) return false
-    const span = spanFor(start, options.durationMin)
-    return !options.busy.some((taken) => overlaps(span, taken))
-  })
+  return candidateSlots(options.time, options.now, options.day, options.durationMin).filter(
+    (start) => {
+      if (start.getTime() <= options.now.getTime()) return false
+      const span = spanFor(start, options.durationMin)
+      return !options.busy.some((taken) => overlaps(span, taken))
+    },
+  )
 }
 
 /** How `get_my_appointments` and the confirm summaries name one booking. */
@@ -205,8 +236,8 @@ export interface ServiceRow {
  * midnight starts before the salon opens, and a filter on `starts_at`
  * alone would miss it and report the whole day free.
  */
-export function windowOn(time: TimeHelpers, day: Day): { gte: Date; lt: Date } | null {
-  const anchor = anchorOf(time, day)
+export function windowOn(time: TimeHelpers, now: Date, day: Day): { gte: Date; lt: Date } | null {
+  const anchor = anchorOf(time, now, day)
   if (anchor === null) return null
 
   const ranges = time.rangesOn(anchor)
@@ -214,8 +245,8 @@ export function windowOn(time: TimeHelpers, day: Day): { gte: Date; lt: Date } |
   const last = ranges[ranges.length - 1]
   if (first === undefined || last === undefined) return null
 
-  const from = instantOn(time, day, first[0])
-  const until = instantOn(time, day, last[1])
+  const from = instantOn(time, now, day, first[0])
+  const until = instantOn(time, now, day, last[1])
   return from === null || until === null ? null : { gte: from, lt: until }
 }
 
