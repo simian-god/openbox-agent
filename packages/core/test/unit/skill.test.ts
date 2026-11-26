@@ -150,12 +150,17 @@ describe("SKILL-8: the prompt template", () => {
 })
 
 describe("SKILL-9: the checklist", () => {
-  test("SKILL-9: the Spec lists eleven checks, which is the floor the checklist meets", () => {
+  test("SKILL-9: the Spec lists twelve checks, which is the floor the checklist meets", () => {
+    // Twelve since T11.8 on 2026-11-26, whose own is that a migration
+    // is named after its agent: the ledger keys one by filename alone,
+    // so two agents that both ship `0001_agent.sql` cannot share a
+    // database (Known K34).
+    //
     // Eleven since the M10 check on 2026-11-04. The eleventh is that
     // every tool condition is checkable from the conversation alone,
     // which the first agent built with this skill broke in three tools
     // and paid for with a cancellation the gate blocked at p 0.2.
-    expect(specChecks).toHaveLength(11)
+    expect(specChecks).toHaveLength(12)
   })
 
   test("SKILL-9: every check the Spec lists is in the checklist, in the Spec's own words", () => {

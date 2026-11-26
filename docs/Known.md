@@ -905,7 +905,8 @@ from a core being used.
 
 ## K34. Two agents in one database cannot both migrate, because the ledger has no `agent_id`
 
-**Status:** open, worked around in the example. Found by T11.1 on 2026-11-04.
+**Status:** open and much smaller since T11.8 on 2026-11-26. Found by T11.1 on
+2026-11-04.
 
 **What happens.** `ob_migrations` is `name text primary key`, with a checksum
 and no `agent_id`. Agent migrations are recorded as `agent/<filename>`. The
@@ -929,18 +930,32 @@ cannot know what another agent in the same database named its files.
 
 **What we did.** Found while rebuilding `examples/demo-agent` with the skill,
 because the test harness began applying the example's migrations and collided
-with the test that applies the skill's own template. The example's migration is
-named `0001_salon.sql` rather than `0001_agent.sql`, and says in its own header
-why. That is the workaround, not a fix: it is unique by luck rather than by
-construction, and two salons would collide again.
+with the test that applies the skill's own template.
 
-**What would resolve it.** Key the ledger by agent as well as name. Either an
-`agent_id` column with the primary key on both, with core migrations under a
-reserved id, or recording an agent migration as `agent/<agentName>/<file>`,
-which needs `migrate` to know the config and is the smaller change. The first
-is a core migration and a DATA rule; the second is a naming change and a
-backfill. Both want deciding rather than assuming, because a database already
-holding rows under the old keys has to keep working.
+T11.8, on the builder's decision of 2026-11-26: the name carries the agent.
+The skill's template says to rename itself to `0001_<agent name>.sql` in a
+header nobody can miss, checklist item 12 checks it, and the example is the
+worked case as `0001_demo-salon.sql`. `migrate` now says the second cause out loud
+too: an agent's migration that has changed gets "another agent on this database
+has already used that filename" and what to do about it, because the old
+message was true and sent the reader looking for an edit they never made.
+
+**Why that is enough in practice, and why the row stays open.** `config.name`
+is the agent's id: two agents sharing a name already share their people, their
+messages and their bookings, so they are one agent as far as the core is
+concerned. A filename carrying the name therefore cannot collide between two
+agents that are really two agents. What is left is that this is a convention
+the skill enforces rather than the database, so a project written by hand, or
+one that renames its agent without renaming its migrations, can still walk into
+it. That is why the row is smaller rather than gone.
+
+**What would resolve it.** An `agent_id` column on `ob_migrations` with the
+primary key on both, core migrations under a reserved id. Put to the builder on
+2026-11-26 and not taken, for a reason worth keeping: existing rows keyed
+`agent/0001_agent.sql` cannot be attributed to an agent whose name was never
+recorded, so the backfill would be a guess on live data. Worth revisiting when
+there is a database with two agents on it to migrate, because then the guess
+has an answer.
 
 ## K35. An agent cannot see what its own tools did on an earlier turn
 

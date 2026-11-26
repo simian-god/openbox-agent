@@ -167,12 +167,30 @@ export async function migrate(options: MigrateOptions): Promise<MigrateResult> {
 
       if (already !== undefined) {
         if (already !== sum) {
+          // The honest reading of this is "a migration that already ran
+          // now holds different SQL", and there are two ways to get
+          // there. One is editing it. The other is a second agent on the
+          // same database whose migration happens to share a filename:
+          // `ob_migrations` keys a migration by name alone, with no
+          // agent_id, while DATA-1 says a database may hold several
+          // agents. Known K34.
+          //
+          // Saying only "it was edited" sends the second reader looking
+          // in the wrong place for something they never did, so an
+          // agent's migration says both.
           throw new MigrateError(
             `The migration ${migration.name} has changed since it was applied.`,
-            [
-              "A migration that has already run must never be edited.",
-              "Add a new migration that makes the change instead.",
-            ],
+            migration.name.startsWith("agent/")
+              ? [
+                  "A migration that has already run must never be edited.",
+                  "If you did not edit it, another agent on this database has already used that filename: the ledger keys a migration by name alone, whichever agent it belongs to.",
+                  "Name your migrations after your agent, as `0001_<agent>.sql`, and they cannot collide.",
+                  "Add a new migration if you meant to change something instead.",
+                ]
+              : [
+                  "A migration that has already run must never be edited.",
+                  "Add a new migration that makes the change instead.",
+                ],
           )
         }
         skipped.push(migration.name)

@@ -122,3 +122,16 @@ cannot see. "Its id has been read with `get_my_appointments`" and "the
 row exists" are both unverifiable, so the gate answers no and blocks a
 call that was right. Where a value comes from belongs in the input's
 `.describe()`, which the brain reads and the gate does not judge.
+
+## 12. Every migration the agent ships is named after the agent, so two agents can share a database
+
+**How to check.** List `db/migrations/`. Each filename should carry the
+agent's own `name` from `agent.config.ts`, as `0001_<agent>.sql`, not the
+template's `0001_agent.sql`.
+
+**Fails when.** A migration still has the template's name, or any name
+another agent could plausibly pick. `ob_migrations` keys a migration by
+filename alone, with no agent_id, so two agents sharing one database both
+claim it. Each works on its own and the second to migrate stops with "A
+migration that has already run must never be edited", which is true and
+is not what happened. Known K34.

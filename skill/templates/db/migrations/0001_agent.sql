@@ -1,6 +1,15 @@
 -- The agent's own tables. Core tables are the core's and are applied
 -- first (PKG-4), so nothing here needs to create them.
 --
+-- RENAME THIS FILE to `0001_<agent name>.sql`, matching `name` in
+-- agent.config.ts. `ob_migrations` keys a migration by its filename
+-- alone, with no agent_id, while DATA-1 says one database may hold
+-- several agents. Two agents that both ship `0001_agent.sql` collide:
+-- each works alone, and the second one to migrate stops with "A
+-- migration that has already run must never be edited", which is true
+-- and is not what happened. A filename carrying the agent's name cannot
+-- collide, because the name is already the agent's id. Known K34.
+--
 -- DATA-5: row level security goes on every table, in the same migration
 -- that creates it. `openbox migrate` reads the schema afterwards and
 -- refuses to finish if any table has it off, so a forgotten line is

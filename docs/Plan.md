@@ -276,6 +276,8 @@ Each task lists the Spec IDs it implements. **Done when** is the bar for closing
 | T11.5 | Publish 0.1.0 | REL-4, C23 |
 | T11.6 | Write Review.md | |
 | T11.7 | `openbox chat` could not read an agent's knowledge | KNOW-1, KNOW-3, SKILL-6 |
+| T11.8 | Agent migrations are named after the agent, and migrate says so when two collide | DATA-1, PKG-4, SKILL-3 |
+| T11.9 | An agent can see what its own tools did for this person | LOOP-7 |
 
 **Done when:** C20, C23, C24 and C25 pass, and Review.md is written.
 

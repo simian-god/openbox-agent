@@ -1,15 +1,16 @@
 -- Sunder Salon's own tables. The core's are applied first (PKG-4), so
 -- nothing here creates them.
 --
--- Named `0001_salon.sql` and not `0001_agent.sql`, which is what the
+-- Named `0001_demo-salon.sql`, after this agent's own `name` in
+-- agent.config.ts, rather than `0001_agent.sql`, which is what the
 -- skill's template is called. `ob_migrations` keys a migration by its
 -- name alone, with no agent_id, so two agents sharing one database both
 -- claim `agent/0001_agent.sql` and the second one refuses to migrate:
 -- "A migration that has already run must never be edited." DATA-1 says a
 -- database may hold several agents, so that is a real collision and not a
--- hypothetical one. Known K34. Until it is fixed, a migration named after
--- the agent rather than after the template is the way through, and this
--- file is the example of it.
+-- hypothetical one. Known K34, and checklist item 12. A migration named
+-- after its agent cannot collide, because the name is already the agent's
+-- id in every table. This file is the worked example of that.
 --
 -- DATA-5: row level security goes on every table, in the same migration
 -- that creates it. `openbox migrate` reads the schema afterwards and

@@ -220,6 +220,44 @@ describeDatabase("migrations", (sql) => {
     }
   })
 
+  test("DATA-1: two agents using one filename are told that is what happened", async () => {
+    // Known K34, and the shape builders will actually hit. `ob_migrations`
+    // keys a migration by name alone, and the skill used to call every
+    // agent's first one `0001_agent.sql`, so the second agent on a
+    // database claimed a key the first one owned. The error was correct
+    // and unhelpful: it said the migration had been edited, which is not
+    // what happened and sends the reader looking in the wrong place.
+    await emptySchema(sql())
+
+    const first = migrationsDir({
+      "0001_agent.sql": [
+        "create table salon_bookings (id serial primary key);",
+        "alter table salon_bookings enable row level security;",
+      ].join("\n"),
+    })
+    const second = migrationsDir({
+      "0001_agent.sql": [
+        "create table clinic_visits (id serial primary key);",
+        "alter table clinic_visits enable row level security;",
+      ].join("\n"),
+    })
+
+    try {
+      await migrate({ sql: sql(), agentMigrationsDir: first })
+
+      const failure = migrate({ sql: sql(), agentMigrationsDir: second })
+      await expect(failure).rejects.toThrow(/has changed since it was applied/)
+
+      // The part that matters: it names the cause a second agent would
+      // actually have, and says what to do about it.
+      await expect(failure).rejects.toThrow(/another agent/i)
+      await expect(failure).rejects.toThrow(/name your migrations after your agent/i)
+    } finally {
+      rmSync(first, { recursive: true, force: true })
+      rmSync(second, { recursive: true, force: true })
+    }
+  })
+
   test("PKG-4: a failing migration leaves nothing behind", async () => {
     await emptySchema(sql())
     const dir = migrationsDir({

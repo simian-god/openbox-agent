@@ -76,15 +76,15 @@ branches are:
 - personal data, which is the round below and comes before any config is
   written
 
-Finding facts is your job, not the builder's. Whenever a tool touches an
-outside system, ask for its API docs and read them before writing the
-tool. Do not ask the builder what an API returns.
+Finding facts is your job. Whenever a tool touches an outside system, ask
+for its API docs and read them before writing the tool. Never ask the
+builder what an API returns.
 
 ### 3. Write nothing yet
 
 Nothing is written until the frontier is empty and the builder confirms
 shared understanding. A half answered tree becomes a half right agent that
-reads as a finished one.
+looks finished.
 
 ### 4. Write the whole project
 
@@ -123,18 +123,19 @@ rather than running on numbers nobody chose.
 `prompt.md` uses the prompt template's headings in its order, with every
 hole filled from the builder's own answers. Every migration switches row
 level security on, in the same file that creates the table, or
-`openbox migrate` refuses to finish (DATA-5).
+`openbox migrate` refuses to finish (DATA-5), and is named
+`0001_<agent>.sql`: the ledger keys migrations by filename, so two agents
+on one database would collide (K34).
 
 ### 5. Run the checklist
 
-Run every item in `references/checklist.md` over what you just wrote, then
-show the builder the result item by item, pass or fail. A fail is reported,
-not quietly fixed. The builder decides what changes.
+Run every item in `references/checklist.md` over what you wrote, then show
+the builder each one, pass or fail. A fail is reported, not quietly fixed.
+The builder decides what changes.
 
 ### 6. Hand it over
 
-Tell the builder exactly which keys to put in `.env`, naming each one, then
-the commands in order:
+Name every key the builder must put in `.env`, then the commands in order:
 
 ```
 bun run build     in the openbox-agent repo, once, until it is published
@@ -143,9 +144,9 @@ bun run migrate   openbox migrate
 bun run chat      openbox chat
 ```
 
-`package.json` points at that repo, which is the folder this skill is
-installed from, and holds the last two as scripts: `openbox` ships inside
-the core package, so bare it is not found.
+`package.json` points at that repo, the folder this skill is installed
+from, and holds the last two as scripts: `openbox` ships inside the core
+package, so bare it is not found.
 
 Nothing else, and no hand edits. If it needs one, your output was
 incomplete and that is yours to fix.

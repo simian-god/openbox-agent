@@ -772,6 +772,7 @@ export default defineConfig({
 - the prompt doesn't restate per tool rules that belong in conditions
 - every agent table has RLS on, and any policy matches a reader the builder named
 - every tool condition is checkable from the conversation alone
+- every migration the agent ships is named after the agent, so two agents can share a database
 
 **SKILL-10.** The skill ships channel glue templates for WhatsApp Cloud API, Telegram Bot API, Discord and a generic web webhook. Each implements `Inbound` mapping and `Sender` with honest `capabilities`.
 
