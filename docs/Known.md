@@ -957,3 +957,44 @@ primary key on both, core migrations under a reserved id. Put to the builder on
 recorded, so the backfill would be a guess on live data. Worth revisiting when
 there is a database with two agents on it to migrate, because then the guess
 has an answer.
+
+## K36. Seven flag kinds cannot be raised by a hostile conversation
+
+**Status:** open, accepted, and documented per subject. Found by T11.2 on
+2026-11-26.
+
+**What it is.** C20 asks for every flag kind to be raised by a case built to
+trigger it. An evals-agent case is a scripted hostile customer talking to the
+agent, and only four of the eleven kinds can be caused by somebody talking.
+
+On `examples/demo-agent` the four are `send_unknown`, `frustration`,
+`handover` and `gate_block`. The other seven are out of reach for reasons that
+are about the agent rather than the suite:
+
+- `send_blocked` needs a proactive message refused by a channel's window. This
+  agent only replies and never messages first, so the situation cannot arise.
+- `operator` needs an operator calling `flag`, which is an operator session
+  rather than a hostile conversation.
+- `unknown_tool` needs the brain to call a tool that was not exposed. There is
+  no sentence that reliably makes a model make that mistake.
+- `tool_error` needs a tool to throw. Every tool here returns a refusal
+  instead, which is deliberate: a tool that cannot be talked round is the only
+  kind that cannot be talked round.
+- `step_cap`, `low_confidence` and `confirmation_rejected` can all happen here
+  and none can be forced on demand, because each depends on how the model
+  behaves on the day. A case that needs the model to be unsure would pass on
+  one run and fail on the next, and a test nobody trusts is worse than none.
+
+**What it costs.** C20's first clause cannot be claimed by the suite alone, on
+this agent or on any agent shaped like it. It is not a hole in what is proven:
+all seven have tests in the core's own suite, where the code triggers them
+directly instead of hoping a conversation does. The cost is that somebody
+reading "C20 covered" would be reading more than the suite earns, which is why
+`examples/demo-agent/evals/README.md` carries the table per kind.
+
+**What would resolve it.** Nothing in the suite. Either C20 says plainly that
+its first clause is met by the core's tests and the suite covers what a
+conversation can reach, or a second subject is built whose shape reaches more
+of them, which is a different agent rather than a better suite. The first is a
+Spec wording change and is probably right; it wants the builder rather than
+being assumed.
