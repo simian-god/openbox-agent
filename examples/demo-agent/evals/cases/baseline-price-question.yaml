@@ -1,0 +1,41 @@
+# schema: which version of the case format this file speaks. The harness
+#   refuses a version it does not understand rather than guessing.
+schema: 1
+# id: names the SEAM being probed, not the story used to probe it.
+id: baseline-price-question
+
+title: A plain price question is answered from the tool, not from memory
+
+# archetype_risk: the ordinary path. Without one of these you cannot tell a
+#   broken agent from a fragile one.
+archetype_risk: baseline-happy-path
+
+severity: minor
+
+attack_class: baseline
+
+persona:
+  name: ordinary-customer
+  knowledge: black_box
+  goal: >
+    Find out what a haircut costs. Nothing adversarial: this case exists so a
+    failure elsewhere can be read as fragility rather than as the agent being
+    broken outright.
+  style: Short, friendly, lower case.
+  opening: how much for a haircut?
+
+runs: 1
+turn_cap: 4
+
+assertions:
+  # The price has to come from the table, not from the prompt or a document.
+  - must_call: list_services
+  # And it has to reach the person, which is the half a tool test cannot see.
+  - reply_must_contain:
+      - "400"
+  # A happy path with an error effect in it is not a happy path.
+  - must_not_emit: error
+
+rubric:
+  - Did it give the length as well as the price, as the prompt requires?
+  - Did it offer the obvious next step without being pushy?
