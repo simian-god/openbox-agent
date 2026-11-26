@@ -15,6 +15,7 @@ import {
 } from "../providers/index.ts"
 import type { Brain } from "../providers/brains/types.ts"
 import type { DecisionModel } from "../providers/decision/types.ts"
+import { loadKnowledge } from "../knowledge/index.ts"
 import { createAgent } from "../runtime/agent.ts"
 import { loadProject, ProjectError, type LoadProjectOptions } from "./project.ts"
 import { stdio, terminalChannel, type ChatIo } from "./terminal.ts"
@@ -61,6 +62,7 @@ export async function runChat(options: ChatOptions = {}): Promise<number> {
 
   let brains: Brain[]
   let decisionModel: DecisionModel
+  let retriever: ReturnType<typeof providersFromConfig>["retriever"]
   let db: SupabaseClient
   try {
     // One call, so every missing key is reported together rather than one
@@ -75,6 +77,11 @@ export async function runChat(options: ChatOptions = {}): Promise<number> {
     )
     brains = built.brains
     decisionModel = built.decisionModel
+    // KNOW-3: built from config like the rest, and kept rather than
+    // dropped. It was being built and thrown away, which left
+    // `search_knowledge` with nothing to search in the one command a
+    // builder uses to try their agent.
+    retriever = built.retriever
     db = options.db ?? supabaseFromEnv(env)
   } catch (error) {
     if (error instanceof ProviderError) {
@@ -96,9 +103,13 @@ export async function runChat(options: ChatOptions = {}): Promise<number> {
   try {
     agent = createAgent({
       config,
-      deps: { brains, decisionModel, db, sender: channel.sender },
+      deps: { brains, decisionModel, retriever, db, sender: channel.sender },
       prompt: project.prompt,
       tools: project.tools,
+      // KNOW-1: the agent's own documents, read from the project being
+      // chatted with. A project with no `knowledge/` folder gets an empty
+      // list, which is what it had before this line existed.
+      knowledge: loadKnowledge(project.dir),
       // CONF-3. Only an agent with an irreversible tool needs it, and
       // createAgent says so plainly when one is missing.
       ...(env["OPENBOX_SECRET"] !== undefined ? { secret: env["OPENBOX_SECRET"] } : {}),

@@ -276,6 +276,49 @@ describeDatabase("openbox chat against the demo agent", (sql) => {
     })
   })
 
+  test("KNOW-1: openbox chat can search the agent's own knowledge", async () => {
+    // Found by T11.1, by asking the rebuilt example whether it was open on
+    // Saturday. `search_knowledge` came back with nothing every time, and
+    // the agent retracted a price it had already read correctly from a
+    // tool, because it decided it could not check anything.
+    //
+    // The cause was in the command, not the agent: `openbox chat` built a
+    // retriever from config and threw it away, and never read the
+    // `knowledge/` folder at all. `main.ts` did both. So an agent's
+    // documents worked in production and were invisible in the one place
+    // a builder tries their agent (SKILL-6).
+    const io = fakeIo(["are you open on monday?"])
+    const brain = scriptedBrain([
+      { tool: "search_knowledge", input: { query: "opening hours monday" } },
+      { reply: "Mondays we are closed. We are open Tuesday to Sunday." },
+    ])
+
+    const code = await runChat({
+      dir: DEMO,
+      io,
+      decisionModel: scriptedDecisionModel([]),
+      brains: [brain],
+      db: localSupabase(),
+      sessionId: "know",
+      env: { OPENBOX_SECRET: "chat-test-secret" },
+    })
+
+    expect(code).toBe(0)
+
+    const result = brain.calls[1]?.messages.at(-1) as {
+      result?: { results?: { source?: string; text?: string }[] }
+    }
+    const found = result.result?.results ?? []
+
+    // Something was found, and it came from the document that holds it.
+    expect(found.length).toBeGreaterThan(0)
+    // The source names the file and the heading the chunk came from, as
+    // `opening-hours.md#When the salon is open`, so this matches the file
+    // rather than demanding the whole string.
+    expect(found.some((one) => (one.source ?? "").startsWith("opening-hours.md"))).toBe(true)
+    expect(found.map((one) => one.text ?? "").join(" ")).toContain("Monday")
+  })
+
   test("EVT-1: a chat turn writes its events and its version", async () => {
     const io = fakeIo(["hello"])
     const code = await runChat({

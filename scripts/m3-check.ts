@@ -1,12 +1,13 @@
 // The M3 check, from Plan.md: "C3, C7 and C8 can be measured on the demo
 // agent, and a decision model outage test proves GATE-4."
 //
-// In the repo rather than run once and thrown away, because one of its four
-// items fails on purpose and has to be checked again later. C8 cannot be
-// measured on the demo agent, which has one tool, and routing never runs
-// below `routingMinTools` (ROUTE-1). That is Known K13 and it closes at
-// T11.1, when the skill rebuilds the demo agent with a real tool set. Run
-// this again then.
+// In the repo rather than run once and thrown away, because for most of
+// M3 to M10 one of its four items failed on purpose: C8 could not be
+// measured on a demo agent with one tool, since routing never runs below
+// `routingMinTools` (ROUTE-1). T11.1 rebuilt the example with eight tools
+// of its own and all four items pass. The command stays, because the item
+// it used to fail is the one a smaller example would silently break
+// again.
 //
 // No keys and no database. Every item is about whether the demo agent can
 // be measured, not about what a provider answers.
@@ -175,7 +176,7 @@ export async function runM3Check(dir: string = DEMO): Promise<Item[]> {
             "routing never runs below that (ROUTE-1), so there are no two arms to compare",
             "the measurement itself works, on a fixture:",
             "  bun run c8 --dir packages/core/test/fixtures/routing-agent",
-            "Known K13. Closes at T11.1, when the skill rebuilds the demo agent",
+            "An example below that threshold cannot demonstrate routing, which REL-1 now says",
           ],
     })
   }

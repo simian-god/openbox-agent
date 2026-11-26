@@ -76,15 +76,16 @@ Early, and specific about it.
 
 | | |
 |---|---|
-| Milestone checks | 8 of 12 passed, 3 blocked on named things, 1 not started |
-| Tests | 1681 passing across 88 files |
+| Milestone checks | 9 of 12 passed, 2 blocked on named things, 1 not started |
+| Tests | 1683 passing across 88 files |
 | Spec coverage | 132 of 138 requirements have a test that names them |
 | Published | not yet |
 
-The three blocked checks are blocked on things written down rather than
-forgotten: routing cannot be measured on a one tool demo agent, two
-criteria wait on an evals harness adapter, and one waits on a real Hindi
-voice note. Each has a row in `docs/Known.md` saying what it costs.
+The two blocked checks are blocked on things written down rather than
+forgotten: two criteria wait on an evals harness adapter, and one waits
+on a real Hindi voice note. Each has a row in `docs/Known.md` saying what
+it costs. A third was unblocked when the example agent was rebuilt with a
+real tool set, which is what routing needs before it runs at all.
 
 ## Try it
 
@@ -205,7 +206,7 @@ just mine.
 |---|---|
 | `packages/core` | the package `openbox-agent` |
 | `skill/` | the `/openboxagent` skill, its templates and its references |
-| `examples/demo-agent` | a one tool agent, rebuilt by the skill at T11.1 |
+| `examples/demo-agent` | the example agent, written by the skill, eight tools |
 | `install/` | installers that link the skill into `~/.claude` and `~/.codex` |
 | `scripts/` | requirement coverage, the milestone checks, a load generator |
 | `docs/` | Intent, Spec, Plan, Progress and Known |

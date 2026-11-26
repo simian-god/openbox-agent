@@ -86,6 +86,37 @@ test("REL-2: .env.example lists every environment variable the source reads", ()
   expect(missing).toEqual([])
 })
 
+test("REL-1: the example agent still offers everything its price list names", async () => {
+  // A probe at T11.1 deleted a service from `lib/schedule.ts` and nothing
+  // noticed. That list is both the tools' input enum and what the seed
+  // writes, so losing one silently stops the agent offering a service and
+  // leaves the price list short, with every test still green.
+  //
+  // This is Known K31 in miniature: the example has no tests of its own,
+  // so the suite only knows what the core happens to assert about it.
+  // Pinning the catalogue is the cheap half of that, and it is the half
+  // that catches an accidental edit.
+  const { SERVICES } = (await import(
+    join(root, "examples", "demo-agent", "lib", "schedule.ts")
+  )) as { SERVICES: readonly { slug: string; priceInr: number; durationMin: number }[] }
+
+  expect(SERVICES.map((service) => service.slug).sort()).toEqual([
+    "beard_trim",
+    "facial",
+    "hair_colour",
+    "haircut",
+    "head_massage",
+    "manicure",
+  ])
+
+  // Every one is bookable: a price and a length a tool can quote, rather
+  // than a zero that would read as free and instant.
+  for (const service of SERVICES) {
+    expect(service.priceInr).toBeGreaterThan(0)
+    expect(service.durationMin).toBeGreaterThan(0)
+  }
+})
+
 test("REL-2: no secret file can be committed by accident", () => {
   const ignored = read(".gitignore")
   expect(ignored).toContain(".env")

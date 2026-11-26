@@ -1,7 +1,9 @@
 # What each service involves
 
-Prices and times are in the booking system, not in this document. Ask for
-them with the service list rather than quoting anything here.
+This document says what each service involves. It deliberately holds no
+prices and no durations, because those change and the booking tools
+return them: checking availability and booking both come back with the
+price and the length. Treat what a tool returns as settled.
 
 **Haircut.** A wash, cut and dry. Bring a photo if there is a particular
 shape in mind. Beard is not included.

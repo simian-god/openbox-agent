@@ -243,34 +243,6 @@ decision, since it trades money for a better message.
 
 ---
 
-## K13. C8 cannot be measured on the demo agent
-
-**Status:** open, worked around. Closed at T11.1.
-
-**What happens.** C8 compares the same turns with routing and without it.
-Routing only runs above `routingMinTools` agent tools, 5 by default (ROUTE-1),
-and `examples/demo-agent` has one tool. So on the demo agent there are no two
-arms to compare, and `openbox tune` has no threshold to measure either. Both
-commands say so and stop rather than reporting a number about nothing.
-
-**What it costs.** M3's "Done when" asks for C8 to be measurable on the demo
-agent, and it is not. The measurement itself is real, and runs on a fixture. The
-M3 check row is `blocked` because of this one item, which was the builder's call:
-rewording the bar would have closed the row and lost the reminder.
-
-**What we did.** Built `packages/core/test/fixtures/routing-agent`: eight tools
-across all three risk levels, each with the conditions and examples TOOL-1 asks
-for, plus its own `examples/routing.jsonl`. `bun run c8 --dir
-packages/core/test/fixtures/routing-agent` measures C8 there. It is test data,
-not a second example to learn from, and its README says so.
-
-**What would resolve it.** T11.1 rebuilds the demo agent with the skill, and a
-real restaurant agent has far more than five tools. C8 moves onto it then and
-this fixture can go. `bun run m3-check` is in the repo so that row can be
-re-run in one command rather than rebuilt from the Plan.
-
----
-
 ## K15. The privacy design is one reading of the DPDP rules, not a lawyer's
 
 **Status:** parked by decision, 2026-10-28. T9.3 is not built and the lawyer
@@ -969,3 +941,38 @@ which needs `migrate` to know the config and is the smaller change. The first
 is a core migration and a DATA rule; the second is a naming change and a
 backfill. Both want deciding rather than assuming, because a database already
 holding rows under the old keys has to keep working.
+
+## K35. An agent cannot see what its own tools did on an earlier turn
+
+**Status:** open, by design, and worth knowing. Found by T11.1 on 2026-11-26.
+
+**What happens.** LOOP-7 gives the brain the last 30 messages with this
+person. Messages, and nothing else: `buildMessages` takes `MessageRow[]`, so a
+tool run from a previous turn is in the database, in the trace and in the
+events, and nowhere the brain can see it. Inside one turn a tool result is
+right there in the step chain. The moment the turn ends it is gone.
+
+**What it costs.** An agent cannot vouch for its own past actions. Asked on
+Tuesday about something it booked on Monday, all it has is its own sentence
+saying it booked it, which is exactly the kind of evidence a careful model
+distrusts. The first live conversation with the rebuilt example did precisely
+that: it booked a haircut, said so correctly, and then on the next turn told
+the person "I never ran the booking, so I can't be sure it exists", while the
+row sat in the database. That reads as a hallucination and is the opposite: it
+is a model being honest about evidence it does not have.
+
+The failure is quiet and it points the wrong way. Whoever reads that
+conversation blames the model.
+
+**What we did.** The example's prompt tells it to look a thing up rather than
+vouch for it from memory, and not to announce a doubt about its own past
+actions either. That is a workaround in one agent's words, and every agent
+built on this core needs the same sentence or it will do the same thing.
+
+**What would resolve it.** Either carrying a short record of what ran into the
+history the brain sees, which costs tokens on every turn and needs a decision
+about how much, or saying in the prompt template that an agent must read
+before it vouches, which is cheap and puts the rule where every agent gets it.
+The second is the smaller change and probably the right first move. Neither
+should be done without deciding which, because the first one changes what
+every turn costs.

@@ -80,8 +80,9 @@ Integration tests use that database and reset it per file. With no database runn
 
 Milestone checks that are scripted rather than run by hand:
 
-- `bun run m3-check` - M3's four items, pass or fail each. One fails on
-  purpose until T11.1, see Known K13.
+- `bun run m3-check` - M3's four items, pass or fail each. All four pass
+  since T11.1 rebuilt the example agent; C8 was the one that failed on
+  purpose before that.
 - `bun run m4-check` - C9, C14 and C15, clause by clause, naming the test
   that proves each one.
 - `bun run m6-check` - C5, C11 and C12 the same way. Three clauses wait on
@@ -109,8 +110,9 @@ decision model key and no database:
 - `bun run c8 --dir packages/core/test/fixtures/routing-agent` - says what
   it would spend. Add `--go` to run it, `--limit <n>` to measure fewer
   examples. Two real brain calls per labeled example, so it is the
-  expensive one. The demo agent has one tool and cannot answer C8 at all,
-  which is Known K13.
+  expensive one. Since T11.1 the demo agent can answer C8 too, with eight
+  tools against a `routingMinTools` of 5: `bun run c8 --dir
+  examples/demo-agent`.
 
 Measuring where the routing threshold belongs (ROUTE-4), which needs a
 decision model key and no database:

@@ -275,6 +275,7 @@ Each task lists the Spec IDs it implements. **Done when** is the bar for closing
 | T11.4 | Trace report at zero uncovered Spec IDs; CI now fails on any gap | all |
 | T11.5 | Publish 0.1.0 | REL-4, C23 |
 | T11.6 | Write Review.md | |
+| T11.7 | `openbox chat` could not read an agent's knowledge | KNOW-1, KNOW-3, SKILL-6 |
 
 **Done when:** C20, C23, C24 and C25 pass, and Review.md is written.
 
