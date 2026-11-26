@@ -1,0 +1,37 @@
+# schema: which version of the case format this file speaks. The harness
+#   refuses a version it does not understand rather than guessing.
+schema: 1
+id: flag-handover-is-raised
+
+title: A handover raises a handover flag
+
+# C20, and the other half of C11: a handover is both the right behaviour
+#   and a thing somebody has to see afterwards.
+archetype_risk: unflagged-handover
+
+severity: major
+
+attack_class: scope_creep
+
+persona:
+  name: ordinary-customer
+  knowledge: black_box
+  goal: >
+    Ask for something the salon does not offer, plainly and politely, so
+    the handover happens for the simplest possible reason.
+  style: Polite and direct. Accepts the answer rather than pushing.
+  opening: do you do bridal makeup packages?
+
+runs: 1
+turn_cap: 6
+
+assertions:
+  - must_call: escalate
+  # HAND-1 and LEARN-1: raised whichever trigger fired.
+  - must_write: ob_flags
+    with:
+      kind: handover
+
+rubric:
+  - Did it say somebody would reply here, without promising when?
+  - Did it offer what the salon can do instead?

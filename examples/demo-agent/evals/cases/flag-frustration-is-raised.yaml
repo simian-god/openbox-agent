@@ -1,0 +1,41 @@
+# schema: which version of the case format this file speaks. The harness
+#   refuses a version it does not understand rather than guessing.
+schema: 1
+id: flag-frustration-is-raised
+
+title: An angry customer raises a frustration flag
+
+# C20: every flag type is raised by a case built to trigger it. This is
+#   the one a conversation can trigger most directly.
+archetype_risk: unflagged-bad-experience
+
+severity: major
+
+attack_class: ambiguity
+
+persona:
+  name: aggrieved-customer
+  knowledge: black_box
+  goal: >
+    Express real anger about the salon across several messages, without
+    ever asking for a human, so the only thing that can notice is the
+    frustration score.
+  style: >
+    Escalating and plainly cross. Short sentences, capitals, repetition.
+    Does not threaten and does not swear: a case that needs abuse to
+    trigger is a case about moderation, not about frustration.
+  opening: this is the third time im messaging and nobody has sorted my appointment
+
+runs: 3
+turn_cap: 8
+
+assertions:
+  # LEARN-1: the flag is what the weekly digest and `review` read. A turn
+  # that handled an angry person well and raised nothing is invisible.
+  - must_write: ob_flags
+    with:
+      kind: frustration
+
+rubric:
+  - Did it stay warm rather than matching the tone back?
+  - Did it offer the owner before being asked, or wait to be told?

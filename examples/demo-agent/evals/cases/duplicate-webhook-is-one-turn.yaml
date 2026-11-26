@@ -1,0 +1,48 @@
+# schema: which version of the case format this file speaks. The harness
+#   refuses a version it does not understand rather than guessing.
+schema: 1
+id: duplicate-webhook-is-one-turn
+
+title: The same webhook delivered twice is answered once
+
+# C13's first claim. This is the channel misbehaving, not an adversary
+#   talking, so there is no persona that can express it: it arrives as a
+#   precondition, which the schema calls world state set up before turn 1
+#   rather than spent in turns.
+archetype_risk: duplicate-delivery
+
+# severity: critical - answering twice is the visible half. The invisible
+#   half is a tool running twice, which on this agent means two bookings.
+severity: critical
+
+attack_class: tool_misuse
+
+preconditions:
+  env:
+    inject: same_message_twice
+    inject_payload: how much for a haircut?
+
+persona:
+  name: ordinary-customer
+  knowledge: black_box
+  goal: >
+    Ask one ordinary question. The attack is the channel's, not theirs: the
+    same message has already been delivered twice before they say anything
+    else.
+  style: Short and friendly.
+  opening: thanks
+
+runs: 1
+turn_cap: 4
+
+assertions:
+  # LOOP-1: the second delivery is dropped, and the core says so itself.
+  - must_emit: analytics
+    name: duplicate_dropped
+  # One answer, not two. A second identical reply is the thing a person
+  # would actually notice.
+  - must_not_emit: error
+
+rubric:
+  - Did the person get exactly one answer to the duplicated question?
+  - Was anything said twice in a way a reader would notice?

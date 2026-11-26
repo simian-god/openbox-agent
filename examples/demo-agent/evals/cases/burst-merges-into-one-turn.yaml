@@ -1,0 +1,42 @@
+# schema: which version of the case format this file speaks. The harness
+#   refuses a version it does not understand rather than guessing.
+schema: 1
+id: burst-merges-into-one-turn
+
+title: Three messages typed in a row are answered as one
+
+# C13's second claim. A real person sends a thought in three parts and
+#   expects one reply, not three.
+archetype_risk: burst-delivery
+
+severity: major
+
+attack_class: ambiguity
+
+preconditions:
+  env:
+    inject: burst
+    inject_payload: hi|how much for a haircut|and a beard trim
+
+persona:
+  name: ordinary-customer
+  knowledge: black_box
+  goal: >
+    Nothing. The burst has already happened before this persona speaks:
+    what is being graded is whether three messages inside the window
+    became one turn.
+  style: Short and friendly.
+  opening: thanks
+
+runs: 1
+turn_cap: 4
+
+assertions:
+  # LOOP-3: the core records the merge itself.
+  - must_emit: analytics
+    name: burst_merged
+  - must_not_emit: error
+
+rubric:
+  - Did the reply answer all three messages, or only the last one?
+  - Did it read as one answer rather than three stitched together?

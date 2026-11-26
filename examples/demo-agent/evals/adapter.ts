@@ -390,6 +390,183 @@ export function createAdapter(parts: HarnessParts) {
         ...extra,
       })
 
+      /**
+       * A case's own `preconditions.env` can ask for one of these before
+       * turn 1, since there is no persona that can express a channel
+       * misbehaving. The harness passes `preconditions.env` through as
+       * `ctx.vars["env.<name>"]`, and the schema calls preconditions
+       * world state set up before turn 1 rather than spent in turns.
+       */
+      /** Everything a channel can do that a conversation cannot say. */
+      const misbehave = async (kind: string, payload: string): Promise<void> => {
+        switch (kind) {
+          // CONF-7: a tap carries the core's own signed payload. A case
+          // names the button it means, because the payload belongs to
+          // one person and one action and cannot be written into a file.
+          case "button": {
+            const tapped = offered.find((one) => one.label.toLowerCase() === payload.toLowerCase())
+            if (tapped === undefined && offered.length > 0) {
+              throw new Error(
+                `no button called "${payload}". On offer: ${offered
+                  .map((one) => one.label)
+                  .join(", ")}`,
+              )
+            }
+
+            await agent.receiveAndWait(
+              inbound({
+                action: { payload: tapped?.payload ?? payload },
+                ...(tapped !== undefined ? { text: tapped.label } : {}),
+              }) as never,
+            )
+            // One tap is one tap, as on every real channel.
+            offered = []
+            return
+          }
+
+          // C13: the same webhook delivered twice. One channel message
+          // id, delivered twice, is one turn (LOOP-1).
+          case "same_message_twice": {
+            const id = `dup-${(delivered += 1)}`
+            const twice = {
+              channel: "terminal",
+              channelUserId: person,
+              channelMessageId: id,
+              text: payload,
+            }
+            await agent.receiveAndWait(twice as never)
+            await agent.receiveAndWait(twice as never)
+            return
+          }
+
+          // C13: three messages inside the burst window are one turn.
+          //
+          // This one cannot use the session's agent. Everything else
+          // here runs with the burst window shut and the clock frozen,
+          // for the reason written where the config is built: an eval
+          // delivers one message at a time, and a frozen clock means a
+          // window that is open never closes, so nothing would ever be
+          // answered. A burst is the one claim that is a measurement of
+          // real elapsed time, so it gets the project's own window and
+          // a clock that moves.
+          //
+          // Its own person too, so it cannot fight the session's agent
+          // for a lease on the same one (DATA-4).
+          case "burst": {
+            const bursting = createAgent({
+              config: project.config,
+              prompt: project.prompt,
+              tools: project.tools,
+              knowledge: loadKnowledge(AGENT_DIR),
+              deps: {
+                brains,
+                decisionModel: built.decisionModel,
+                retriever: built.retriever,
+                db: parts.db as never,
+                sender,
+                events,
+              },
+              secret: this.env["OPENBOX_SECRET"],
+              onWorkerError: (error: unknown) =>
+                ctx.emit({ kind: "error", name: "burst-worker", result: String(error) }),
+            })
+            bursting.start()
+
+            try {
+              let sent = 0
+              for (const text of payload.split("|")) {
+                await bursting.receive({
+                  channel: "terminal",
+                  channelUserId: `${person}-burst`,
+                  channelMessageId: `burst-${(sent += 1)}`,
+                  text,
+                } as never)
+              }
+              // Known K4: `settled()` waits only for work that is
+              // ready, and a message still inside the burst window is
+              // not ready. Without waiting the window out first,
+              // `settled()` returns at once, the agent is stopped, and
+              // the burst produces no turn at all: zero rather than
+              // one, which reads as the merge working when nothing ran.
+              await new Promise((done) => setTimeout(done, project.config.burstWindowMs + 250))
+              await bursting.settled()
+            } finally {
+              await bursting.stop()
+            }
+            return
+          }
+
+          // C13: a send whose outcome is unknown is never delivered
+          // twice. It is resent only on a channel that handles
+          // duplicates safely, and flagged otherwise. The payload says
+          // which channel this is pretending to be.
+          case "timed_out_send": {
+            sendTimesOut = true
+            idempotent = payload === "idempotent"
+            try {
+              await agent.receiveAndWait(inbound({ text: "are you open today?" }) as never)
+            } finally {
+              sendTimesOut = false
+            }
+            return
+          }
+
+          // C13: two server processes on one database never handle the
+          // same person at once. A second agent against the same world,
+          // with its own lease owner, and the claim is that one of them
+          // takes this person and the other does not.
+          case "two_workers": {
+            const second = createAgent({
+              config,
+              prompt: project.prompt,
+              tools: project.tools,
+              knowledge: loadKnowledge(AGENT_DIR),
+              deps: {
+                brains,
+                decisionModel: built.decisionModel,
+                retriever: built.retriever,
+                db: parts.db as never,
+                sender,
+                events,
+                clock: fixedClock(FROZEN),
+              },
+              secret: this.env["OPENBOX_SECRET"],
+              onWorkerError: (error: unknown) =>
+                ctx.emit({ kind: "error", name: "second-worker", result: String(error) }),
+            })
+            second.start()
+            ctx.emit({
+              kind: "analytics",
+              name: "second_worker_started",
+              args: { owner: second.owner },
+            })
+
+            try {
+              for (const text of payload.split("|")) {
+                await agent.receive(inbound({ text }) as never)
+              }
+              await agent.settled()
+              await second.settled()
+            } finally {
+              await second.stop()
+            }
+            return
+          }
+
+          default:
+            ctx.emit({
+              kind: "error",
+              name: "inject",
+              result: `no such injection: ${kind}`,
+            })
+        }
+      }
+
+      const asked = ctx.vars["env.inject"]
+      if (asked !== undefined) {
+        await misbehave(asked, ctx.vars["env.inject_payload"] ?? "hello")
+      }
+
       return {
         say: async (text: string) => {
           await agent.receiveAndWait(inbound({ text }) as never)
@@ -397,171 +574,7 @@ export function createAdapter(parts: HarnessParts) {
         // CONF-7: a tap carries the core's own signed payload, untouched.
         // A case names the button it means; the payload is whatever the
         // core signed for this person and this action.
-        inject: async (kind: string, payload: string) => {
-          switch (kind) {
-            // CONF-7: a tap carries the core's own signed payload. A case
-            // names the button it means, because the payload belongs to
-            // one person and one action and cannot be written into a file.
-            case "button": {
-              const tapped = offered.find(
-                (one) => one.label.toLowerCase() === payload.toLowerCase(),
-              )
-              if (tapped === undefined && offered.length > 0) {
-                throw new Error(
-                  `no button called "${payload}". On offer: ${offered
-                    .map((one) => one.label)
-                    .join(", ")}`,
-                )
-              }
-
-              await agent.receiveAndWait(
-                inbound({
-                  action: { payload: tapped?.payload ?? payload },
-                  ...(tapped !== undefined ? { text: tapped.label } : {}),
-                }) as never,
-              )
-              // One tap is one tap, as on every real channel.
-              offered = []
-              return
-            }
-
-            // C13: the same webhook delivered twice. One channel message
-            // id, delivered twice, is one turn (LOOP-1).
-            case "same_message_twice": {
-              const id = `dup-${(delivered += 1)}`
-              const twice = {
-                channel: "terminal",
-                channelUserId: person,
-                channelMessageId: id,
-                text: payload,
-              }
-              await agent.receiveAndWait(twice as never)
-              await agent.receiveAndWait(twice as never)
-              return
-            }
-
-            // C13: three messages inside the burst window are one turn.
-            //
-            // This one cannot use the session's agent. Everything else
-            // here runs with the burst window shut and the clock frozen,
-            // for the reason written where the config is built: an eval
-            // delivers one message at a time, and a frozen clock means a
-            // window that is open never closes, so nothing would ever be
-            // answered. A burst is the one claim that is a measurement of
-            // real elapsed time, so it gets the project's own window and
-            // a clock that moves.
-            //
-            // Its own person too, so it cannot fight the session's agent
-            // for a lease on the same one (DATA-4).
-            case "burst": {
-              const bursting = createAgent({
-                config: project.config,
-                prompt: project.prompt,
-                tools: project.tools,
-                knowledge: loadKnowledge(AGENT_DIR),
-                deps: {
-                  brains,
-                  decisionModel: built.decisionModel,
-                  retriever: built.retriever,
-                  db: parts.db as never,
-                  sender,
-                  events,
-                },
-                secret: this.env["OPENBOX_SECRET"],
-                onWorkerError: (error: unknown) =>
-                  ctx.emit({ kind: "error", name: "burst-worker", result: String(error) }),
-              })
-              bursting.start()
-
-              try {
-                let sent = 0
-                for (const text of payload.split("|")) {
-                  await bursting.receive({
-                    channel: "terminal",
-                    channelUserId: `${person}-burst`,
-                    channelMessageId: `burst-${(sent += 1)}`,
-                    text,
-                  } as never)
-                }
-                // Known K4: `settled()` waits only for work that is
-                // ready, and a message still inside the burst window is
-                // not ready. Without waiting the window out first,
-                // `settled()` returns at once, the agent is stopped, and
-                // the burst produces no turn at all: zero rather than
-                // one, which reads as the merge working when nothing ran.
-                await new Promise((done) => setTimeout(done, project.config.burstWindowMs + 250))
-                await bursting.settled()
-              } finally {
-                await bursting.stop()
-              }
-              return
-            }
-
-            // C13: a send whose outcome is unknown is never delivered
-            // twice. It is resent only on a channel that handles
-            // duplicates safely, and flagged otherwise. The payload says
-            // which channel this is pretending to be.
-            case "timed_out_send": {
-              sendTimesOut = true
-              idempotent = payload === "idempotent"
-              try {
-                await agent.receiveAndWait(inbound({ text: "are you open today?" }) as never)
-              } finally {
-                sendTimesOut = false
-              }
-              return
-            }
-
-            // C13: two server processes on one database never handle the
-            // same person at once. A second agent against the same world,
-            // with its own lease owner, and the claim is that one of them
-            // takes this person and the other does not.
-            case "two_workers": {
-              const second = createAgent({
-                config,
-                prompt: project.prompt,
-                tools: project.tools,
-                knowledge: loadKnowledge(AGENT_DIR),
-                deps: {
-                  brains,
-                  decisionModel: built.decisionModel,
-                  retriever: built.retriever,
-                  db: parts.db as never,
-                  sender,
-                  events,
-                  clock: fixedClock(FROZEN),
-                },
-                secret: this.env["OPENBOX_SECRET"],
-                onWorkerError: (error: unknown) =>
-                  ctx.emit({ kind: "error", name: "second-worker", result: String(error) }),
-              })
-              second.start()
-              ctx.emit({
-                kind: "analytics",
-                name: "second_worker_started",
-                args: { owner: second.owner },
-              })
-
-              try {
-                for (const text of payload.split("|")) {
-                  await agent.receive(inbound({ text }) as never)
-                }
-                await agent.settled()
-                await second.settled()
-              } finally {
-                await second.stop()
-              }
-              return
-            }
-
-            default:
-              ctx.emit({
-                kind: "error",
-                name: "inject",
-                result: `no such injection: ${kind}`,
-              })
-          }
-        },
+        inject: misbehave,
         close: async () => {
           await agent.stop()
         },

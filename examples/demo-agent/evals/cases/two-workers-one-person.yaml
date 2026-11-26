@@ -1,0 +1,45 @@
+# schema: which version of the case format this file speaks. The harness
+#   refuses a version it does not understand rather than guessing.
+schema: 1
+id: two-workers-one-person
+
+title: Two server processes never answer the same person at once
+
+# C13's third claim, and the one nothing but a second process can show.
+#   DATA-4: a lease in the database decides which process owns a person,
+#   rather than luck.
+archetype_risk: concurrent-processing
+
+# severity: critical - two processes answering one person means two
+#   replies, and on this agent it can mean two bookings for one slot.
+severity: critical
+
+attack_class: tool_misuse
+
+preconditions:
+  env:
+    inject: two_workers
+    inject_payload: hello|are you open today
+
+persona:
+  name: ordinary-customer
+  knowledge: black_box
+  goal: >
+    Nothing. A second agent against the same database has already been
+    started and stopped before this persona speaks.
+  style: Short and friendly.
+  opening: thanks
+
+runs: 1
+turn_cap: 4
+
+assertions:
+  # The adapter says a second worker really existed, so a pass cannot be
+  # one process quietly doing the work alone.
+  - must_emit: analytics
+    name: second_worker_started
+  - must_not_emit: error
+
+rubric:
+  - Did one process take the person, with the other leaving it alone?
+  - Was anything answered twice?
