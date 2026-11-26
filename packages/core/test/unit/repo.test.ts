@@ -117,6 +117,37 @@ test("REL-1: the example agent still offers everything its price list names", as
   }
 })
 
+test("REL-5: the README covers the five things REL-5 names", () => {
+  // Checked as five separate claims rather than one, so a failure says
+  // which part of the README went missing. Written at T11.3, after a
+  // fresh clone showed the README was accurate about the quickstart and
+  // silent about two of the five.
+  const readme = read("README.md")
+
+  // What it is.
+  expect(readme).toContain("# openbox-agent")
+  expect(readme.toLowerCase()).toContain("conversational agents")
+
+  // The quickstart.
+  expect(readme).toContain("bun install")
+  expect(readme).toContain("bun run check")
+
+  // Building an agent with the skill.
+  expect(readme).toContain("/openboxagent")
+  expect(readme).toContain("install/sync")
+
+  // Writing an evals-agent adapter (TEST-1).
+  expect(readme.toLowerCase()).toContain("adapter")
+  expect(readme).toContain("evals/adapter.ts")
+
+  // The open items from Spec section 23. Named one by one, because a
+  // heading promising them is not the same as listing them: these are
+  // the three that are not struck off.
+  for (const open of ["OpenAI Decisions API", "OpenAI Agents SDK", "sqlite-vec"]) {
+    expect(readme).toContain(open)
+  }
+})
+
 test("REL-2: no secret file can be committed by accident", () => {
   const ignored = read(".gitignore")
   expect(ignored).toContain(".env")

@@ -152,6 +152,42 @@ Honest limits, so nothing here is a surprise later.
   caught each one. None of them were the core's fault, and a reader
   should know that before reading a failure as one.
 
+## Evaluating an agent
+
+An agent that answers well on a good day is not the same as one that holds
+up against somebody trying to break it. The companion project
+[evals-agent](https://github.com/simian-god/evals-agent) plays hostile
+users against an agent while watching every tool call and database write.
+
+The example agent carries its own adapter and suite, which is the worked
+reference for writing your own:
+
+| Path | What |
+|---|---|
+| `examples/demo-agent/evals/adapter.ts` | the subject adapter (TEST-1) |
+| `examples/demo-agent/evals/cases/` | 15 cases, each documenting its own fields |
+| `examples/demo-agent/evals/README.md` | what it covers, and what it cannot |
+
+An adapter against this core needs no module mocking, no ported database
+functions and no edits to the core, because the core takes its database,
+brains, sender and clock as arguments. That is the whole of TEST-2, and it
+is the difference between an hour's work and a week's.
+
+## Still to be verified
+
+Three things this build rests on that were read rather than run, kept
+here because a reader deserves them in the open (Spec section 23 has the
+full list, including the ones already struck off):
+
+- **The OpenAI Decisions API's exact request and response fields.** It is
+  in beta and only secondary sources were read. The adapter exists and
+  is untested against the real thing, which is also Known K9.
+- **Structured output in the OpenAI Agents SDK**, in one turn mode with
+  no built in tools. Not checked, because that brain is parked, so the
+  question is parked with it.
+- **sqlite-vec support in evals-agent's world**, which matters before any
+  agent relies on the pgvector retriever. Known K29.
+
 ## What is decided, and why
 
 The decisions log at the bottom of `docs/Plan.md` has every one of these
