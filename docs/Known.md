@@ -316,7 +316,11 @@ changes they imply. Before M9, which is five milestones out.
 
 ## K19. PRIV-3's erasure list predates knowledge entries
 
-**Status:** open, and waiting on the builder. Needed before M9 is built.
+**Status:** open, and waiting on the builder. It said "needed before M9 is
+built", and M9 was built without it: erasure is T9.3, which you parked on
+2026-10-28 (K15), so the deadline this row set itself went away rather than
+passed. Checked on 2026-11-26. It still cannot bite, for a better reason than
+before: there is no erasure to bite with. It comes back with T9.3.
 
 **What happens.** PRIV-3 names the tables erasure clears: messages, facts,
 tasks, pending actions, handovers, flags and the person row. Knowledge is
@@ -329,9 +333,10 @@ it. The open half is an entry that has already been approved: deleting it
 loses an answer the shop now relies on, and keeping it keeps a sentence
 the person asked to be forgotten.
 
-**What it costs.** Nothing yet. Approval is T8.4, so no approved entry can
-exist before then, and erasure is M9. The question cannot bite until both
-are built.
+**What it costs.** Nothing yet, and less than it looked. Approval is T8.4 and
+is built, so approved entries can exist. Erasure was M9 and is not built at
+all: T9.3 is parked. So the question needs both halves and has one, which is
+why it waits rather than bites.
 
 **What would resolve it.** The builder deciding, before M9: delete the
 entry with the person, keep it, or have the operator rewrite it as general
