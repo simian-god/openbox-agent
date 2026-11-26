@@ -215,6 +215,29 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   // asked anything.
   for (const text of input.notices ?? []) messages.push({ role: "notice", text })
 
+  /**
+   * LOOP-7: what this agent has already done for this person.
+   *
+   * One query per turn, before the steps, so the brain starts the turn
+   * knowing it acted. Only what changed something and succeeded: a read
+   * is noise, and a call that was blocked or is still waiting on a
+   * confirmation did not happen. Oldest first, like the messages.
+   */
+  const recentActions =
+    config.recentActions === 0
+      ? []
+      : (
+          await store.toolRuns.list(
+            { person_id: person.id, status: "ok" },
+            {
+              orderBy: "seq",
+              ascending: false,
+              limit: config.recentActions,
+              range: { isIn: { risk: ["write", "irreversible"] } },
+            },
+          )
+        ).reverse()
+
   const system = buildSystem(
     prompt,
     buildRuntimeBlock({
@@ -225,6 +248,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       ...(input.tasks !== undefined ? { tasks: input.tasks } : {}),
       ...(input.pendingActions !== undefined ? { pendingActions: input.pendingActions } : {}),
       ...(input.focus !== undefined ? { focus: input.focus } : {}),
+      ...(recentActions.length > 0 ? { recentActions } : {}),
     }),
   )
 

@@ -7,7 +7,14 @@
 // prompt can stay a fixed string and be hashed for a version (LEARN-2).
 import type { OpenboxConfig } from "../config/index.ts"
 import type { BrainMessage } from "../providers/brains/types.ts"
-import type { FactRow, MessageRow, PendingActionRow, PersonRow, TaskRow } from "../store/index.ts"
+import type {
+  FactRow,
+  MessageRow,
+  PendingActionRow,
+  PersonRow,
+  TaskRow,
+  ToolRunRow,
+} from "../store/index.ts"
 // TIME-2 and TIME-4: the zone and hours logic lives in one place, so what
 // the brain is told about today matches what a tool decides about it.
 import { hoursLine, partsInZone } from "../time/index.ts"
@@ -26,6 +33,17 @@ export interface RuntimeBlockInput {
   pendingActions?: PendingActionRow[] | undefined
   /** HAND-4: the handover this operator is on, if they are on one. */
   focus?: { who: string } | undefined
+  /**
+   * LOOP-7: what this agent has already done for this person.
+   *
+   * The messages carry what was said, and nothing carries what was done:
+   * a tool run from an earlier turn is in the database, the trace and the
+   * events, and nowhere the brain can see. So an agent cannot vouch for
+   * its own past actions, and a careful model does the honest thing and
+   * says so, which reads to the person as a booking that never happened
+   * (Known K35).
+   */
+  recentActions?: ToolRunRow[] | undefined
 }
 
 /**
@@ -118,6 +136,20 @@ export function buildRuntimeBlock(input: RuntimeBlockInput): string {
       "Use resume to give them back to the agent, and take over to move to",
       "one of your other handovers.",
     )
+  }
+
+  const done = input.recentActions ?? []
+  if (done.length > 0) {
+    lines.push("", "# What you have already done")
+    lines.push("For this person, on earlier turns. These really happened.")
+    for (const action of done) {
+      const when = partsInZone(new Date(action.created_at), config.timezone)
+      lines.push(`- ${action.tool} on ${when.date} (${when.weekday}) at ${when.time}`)
+    }
+    // Deliberately not the arguments. They are tool shaped and
+    // unbounded, and the point of this section is not to let the agent
+    // recite a booking from memory. It is to stop it denying one.
+    lines.push("Look the details up with a tool rather than reciting them from here.")
   }
 
   const pending = input.pendingActions ?? []

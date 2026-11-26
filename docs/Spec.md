@@ -347,8 +347,8 @@ type Outbound = {
 ### Context
 
 **LOOP-7.** The brain gets:
-- **System:** `prompt.md`, then a runtime block with the current date, time, weekday and timezone, the person's role, channel, language and facts, their open tasks (marking the active one), their pending actions, and the opening hours for today and tomorrow.
-- **Messages:** the last 30 *(default)* messages with this person (person, agent, operator and notice), then the current batch, then this turn's tool calls and results. Tool results from earlier turns aren't resent; facts and tasks carry that state.
+- **System:** `prompt.md`, then a runtime block with the current date, time, weekday and timezone, the person's role, channel, language and facts, their open tasks (marking the active one), their pending actions, the opening hours for today and tomorrow, and the last 5 *(default, `recentActions`)* actions the agent completed for this person: the tool and when it ran, never the arguments.
+- **Messages:** the last 30 *(default)* messages with this person (person, agent, operator and notice), then the current batch, then this turn's tool calls and results. Tool results from earlier turns aren't resent. What the agent *did* is carried by the runtime block's completed actions, because facts and tasks do not: a booking is neither. Only what changed something and succeeded is listed, so a read, a blocked call and a confirmation still waiting are all absent. The arguments are left out on purpose, so the agent reads the list and looks the detail up rather than reciting it.
 
 ### Steps
 

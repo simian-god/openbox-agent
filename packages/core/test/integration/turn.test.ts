@@ -1045,6 +1045,40 @@ describeDatabase("a turn", (sql) => {
       expect(runs[0]?.turn_id).not.toBeNull()
     })
 
+    test("LOOP-7: what it did on an earlier turn is in the next turn's prompt", async () => {
+      // Known K35. The brain gets the last 30 messages and nothing else,
+      // so until this existed a tool run from an earlier turn was in the
+      // database, the trace and the events, and nowhere the brain could
+      // see. An agent could not vouch for its own past actions, and the
+      // first live conversation with the example did the honest thing
+      // with thin evidence: it told a customer "I never ran the booking,
+      // so I can't be sure it exists" while the row sat in the database.
+      const { agent, brain } = gated([change, { reply: "Done." }], 0.9)
+      await agent.receiveAndWait(hello())
+
+      // Second turn, same person. Nothing is said about the booking.
+      await agent.receiveAndWait(hello({ channelMessageId: "m2", text: "hello again" }))
+
+      const second = brain.calls.at(-1)?.system ?? ""
+      expect(second).toContain("# What you have already done")
+      expect(second).toContain("update_booking")
+
+      // The first turn cannot see it, because it had not happened yet.
+      expect(brain.calls[0]?.system ?? "").not.toContain("# What you have already done")
+    })
+
+    test("LOOP-7: a call that did not change anything is not listed as something it did", async () => {
+      // A blocked call is a tool run, because it happened, and it is not
+      // an action: nothing changed. Listing it would have the agent
+      // telling people it did things it was stopped from doing.
+      const { agent, brain } = gated([change, { reply: "I cannot do that yet." }], 0.1)
+      await agent.receiveAndWait(hello())
+      await agent.receiveAndWait(hello({ channelMessageId: "m2", text: "hello again" }))
+
+      expect(await agent.store.toolRuns.count()).toBeGreaterThan(0)
+      expect(brain.calls.at(-1)?.system ?? "").not.toContain("# What you have already done")
+    })
+
     test("DATA-2: a blocked call is a tool run too, because it happened", async () => {
       const { agent } = gated([change, { reply: "I cannot do that yet." }], 0.1)
       await agent.receiveAndWait(hello())

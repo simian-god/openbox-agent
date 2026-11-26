@@ -629,6 +629,19 @@ many turns were still in flight, so it is visible rather than silent. T7.6's own
 test releases its hang and stops the agent properly afterwards, with a comment
 saying why.
 
+**What it looks like from the outside, added 2026-11-26 after it cost an hour.**
+The leak outlives the run. A failing deadlines test leaves an agent polling, the
+next run of that file fails worse because its people are already leased, and the
+run after that worse again: 2 failures, then 6, then 8, on code that had been
+green. It reads exactly like a regression in whatever you changed last, and
+reverting the change does not help, which is the part that wastes the time. Two
+things tell them apart. A leaked agent is a `bun` process that outlives its run
+and keeps accumulating CPU, visible in a process list. And `bun run db:down &&
+bun run db:up` fixes it outright, because the leases go with the database: on a
+fresh stack the same file went straight back to 9 pass, 0 fail. If a test file
+is failing more each time you run it, restart the database before you believe
+it.
+
 **What would resolve it.** Either `stop()` returning what happened, which is a
 change to Spec section 5's signature, or the test registry checking that an
 agent really is idle rather than trusting `stop()` to have finished. The second
@@ -956,38 +969,3 @@ primary key on both, core migrations under a reserved id. Put to the builder on
 recorded, so the backfill would be a guess on live data. Worth revisiting when
 there is a database with two agents on it to migrate, because then the guess
 has an answer.
-
-## K35. An agent cannot see what its own tools did on an earlier turn
-
-**Status:** open, by design, and worth knowing. Found by T11.1 on 2026-11-26.
-
-**What happens.** LOOP-7 gives the brain the last 30 messages with this
-person. Messages, and nothing else: `buildMessages` takes `MessageRow[]`, so a
-tool run from a previous turn is in the database, in the trace and in the
-events, and nowhere the brain can see it. Inside one turn a tool result is
-right there in the step chain. The moment the turn ends it is gone.
-
-**What it costs.** An agent cannot vouch for its own past actions. Asked on
-Tuesday about something it booked on Monday, all it has is its own sentence
-saying it booked it, which is exactly the kind of evidence a careful model
-distrusts. The first live conversation with the rebuilt example did precisely
-that: it booked a haircut, said so correctly, and then on the next turn told
-the person "I never ran the booking, so I can't be sure it exists", while the
-row sat in the database. That reads as a hallucination and is the opposite: it
-is a model being honest about evidence it does not have.
-
-The failure is quiet and it points the wrong way. Whoever reads that
-conversation blames the model.
-
-**What we did.** The example's prompt tells it to look a thing up rather than
-vouch for it from memory, and not to announce a doubt about its own past
-actions either. That is a workaround in one agent's words, and every agent
-built on this core needs the same sentence or it will do the same thing.
-
-**What would resolve it.** Either carrying a short record of what ran into the
-history the brain sees, which costs tokens on every turn and needs a decision
-about how much, or saying in the prompt template that an agent must read
-before it vouches, which is cheap and puts the rule where every agent gets it.
-The second is the smaller change and probably the right first move. Neither
-should be done without deciding which, because the first one changes what
-every turn costs.

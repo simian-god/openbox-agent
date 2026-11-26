@@ -241,6 +241,13 @@ export const configSchema = z
     retriever: RETRIEVER,
 
     history: z.number().int().positive().default(30),
+    // LOOP-7: how many of this person's own completed actions the brain
+    // is shown. Messages carry what was said and nothing carried what
+    // was done, so an agent could not vouch for its own past bookings
+    // (Known K35). Five, because this is a reminder that something
+    // happened and not a record to recite from: the detail is looked up.
+    // Zero switches it off.
+    recentActions: z.number().int().min(0).default(5),
     // KNOW-3: how many chunks `search_knowledge` hands the brain. Five is
     // the Spec's own default: enough to answer from, few enough that a
     // wrong one does not crowd out the right one.

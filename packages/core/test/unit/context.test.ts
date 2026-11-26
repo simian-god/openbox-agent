@@ -7,7 +7,7 @@ import {
   partsInZone,
 } from "../../src/runtime/index.ts"
 import { defineConfig, type OpenboxConfig } from "../../src/config/index.ts"
-import type { MessageRow, PersonRow } from "../../src/store/index.ts"
+import type { MessageRow, PersonRow, ToolRunRow } from "../../src/store/index.ts"
 
 function config(over: Record<string, unknown> = {}): OpenboxConfig {
   return defineConfig({
@@ -276,5 +276,87 @@ describe("MEDIA-2: pictures on a message", () => {
     const messages = buildMessages([message({ text: "a photo I sent", author: "person" })], [])
 
     expect(messages[0] !== undefined && "images" in messages[0]).toBe(false)
+  })
+})
+
+describe("LOOP-7: what the agent has already done", () => {
+  const monday = new Date("2026-10-19T06:00:00Z")
+
+  // Known K35, found by the first live conversation with the rebuilt
+  // example. It booked a haircut, said so correctly, and on the next turn
+  // told the person "I never ran the booking, so I can't be sure it
+  // exists" while the row sat in the database. That reads as a
+  // hallucination and is the opposite: the brain gets the last 30
+  // messages and nothing else, so a tool run from an earlier turn is in
+  // the database, the trace and the events, and nowhere it can see.
+  //
+  // LOOP-7 used to say facts and tasks carried that state. They do not: a
+  // booking is neither.
+
+  const ran = (over: Partial<ToolRunRow> = {}): ToolRunRow =>
+    ({
+      id: "r1",
+      seq: 1,
+      agent_id: "demo",
+      person_id: "p1",
+      turn_id: "t1",
+      step: 1,
+      tool: "book_appointment",
+      risk: "write",
+      args: {},
+      result: {},
+      status: "ok",
+      error: null,
+      duration_ms: 10,
+      created_at: "2026-10-19T05:00:00Z",
+      ...over,
+    }) as ToolRunRow
+
+  test("LOOP-7: an action it took earlier is in the block, with when it ran", () => {
+    const block = buildRuntimeBlock({
+      config: config(),
+      person: person(),
+      now: monday,
+      recentActions: [ran()],
+    })
+
+    expect(block).toContain("# What you have already done")
+    expect(block).toContain("book_appointment")
+    // The agent's own timezone and the block's own date style, so it
+    // reads the same as every other section.
+    expect(block).toContain("2026-10-19")
+    expect(block).toContain("(Monday)")
+  })
+
+  test("LOOP-7: the section is absent when it has done nothing", () => {
+    // An empty heading is worse than no heading: it reads as "nothing
+    // happened" when it may mean "nothing was asked for".
+    const block = buildRuntimeBlock({ config: config(), person: person(), now: monday })
+    expect(block).not.toContain("# What you have already done")
+
+    const empty = buildRuntimeBlock({
+      config: config(),
+      person: person(),
+      now: monday,
+      recentActions: [],
+    })
+    expect(empty).not.toContain("# What you have already done")
+  })
+
+  test("LOOP-7: it says to look the detail up rather than vouch for it", () => {
+    // The section carries what ran and when, not the arguments. Arguments
+    // are tool shaped and unbounded, and the point is not to let the
+    // agent recite a booking from memory: it is to stop it denying one.
+    const block = buildRuntimeBlock({
+      config: config(),
+      person: person(),
+      now: monday,
+      recentActions: [ran()],
+    })
+
+    expect(block.toLowerCase()).toContain("look")
+    // Not the arguments, however tempting.
+    const section = block.slice(block.indexOf("# What you have already done"))
+    expect(section).not.toContain("args")
   })
 })
