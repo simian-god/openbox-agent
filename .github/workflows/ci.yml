@@ -33,11 +33,14 @@ jobs:
       - name: Tests
         run: bun test
 
-      # A warning until M11, when this gains --strict and starts failing the
-      # build on any Spec ID without a test.
+      # Strict since T11.4: the build fails on any Spec ID with no test
+      # that is not excused by name in EXCUSED, in scripts/trace.ts, where
+      # each entry carries its reason and the row that owns it. It also
+      # fails on an excuse that has outlived its reason, so the list
+      # cannot quietly go stale.
       - name: Spec ID coverage
         if: matrix.os == 'ubuntu-latest'
-        run: bun run trace
+        run: bun run trace --strict
 
   # The same suite again, this time with a database, so the integration
   # tests run instead of skipping. Linux only: the runner has Docker.

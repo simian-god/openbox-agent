@@ -11,6 +11,7 @@ import { test, expect } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import {
+  EXCUSED,
   specRequirements,
   idsNamedInTests,
   trace,
@@ -125,4 +126,50 @@ test("trace: the real Spec still parses, so a format change cannot go unnoticed"
   }
   // Every ID is unique.
   expect(new Set(requirements.map((r) => r.id)).size).toBe(requirements.length)
+})
+
+// The exceptions list (T11.4, on the builder's decision of 2026-11-26).
+//
+// Zero uncovered is not reachable while the privacy block is parked, so
+// an ID may be excused by name with the reason and the row that owns it.
+// The list is also the risk: an excuse is somewhere an untruth can
+// quietly age. These check both directions of that.
+//
+// Fixture ids below are shaped so they cannot be mistaken for Spec ids by
+// the scanner, and no test title here holds one.
+
+test("trace: a requirement excused by name is not counted as uncovered", () => {
+  const markdown = spec("## 4. Deps", "", "**DEP-1.** First.", "", "**DEP-2.** Second.")
+
+  const report = trace(markdown, [testCall("DEP-1: proven")], { "DEP-2": "parked, by decision" })
+
+  expect(report.uncovered).toHaveLength(0)
+  expect(report.excused.map((r) => r.id)).toEqual(["DEP-2"])
+})
+
+test("trace: an excuse for something that now has a test is reported as stale", () => {
+  // The one failure mode a list like this has, and the one that bit a
+  // row in this repo: it said it would close at a milestone, the
+  // milestone passed, and nothing noticed for a month.
+  const markdown = spec("## 4. Deps", "", "**DEP-1.** First.")
+
+  const report = trace(markdown, [testCall("DEP-1: proven")], { "DEP-1": "parked, by decision" })
+
+  expect(report.staleExcuses).toEqual(["DEP-1"])
+})
+
+test("trace: an excuse with no reason, or for nothing, would be invisible", () => {
+  // The real list, checked against the real Spec. An excuse naming an id
+  // the Spec does not declare excuses nothing and nobody would notice,
+  // and one with an empty reason is a silent exception.
+  const markdown = readFileSync(
+    join(import.meta.dir, "..", "..", "..", "..", "docs", "Spec.md"),
+    "utf8",
+  )
+  const declared = new Set(specRequirements(markdown).map((r) => r.id))
+
+  for (const [id, why] of Object.entries(EXCUSED)) {
+    expect(declared.has(id)).toBe(true)
+    expect(why.trim().length).toBeGreaterThan(10)
+  }
 })

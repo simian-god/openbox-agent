@@ -617,6 +617,20 @@ many turns were still in flight, so it is visible rather than silent. T7.6's own
 test releases its hang and stops the agent properly afterwards, with a comment
 saying why.
 
+**Where the leaks were actually coming from, 2026-11-27.** One test, and it
+was hiding in plain sight. T7.6's own K3 test ends by releasing its hung brain
+and stopping the agent for real, with a comment saying that is so nothing is
+left polling the database every other file shares. `release()` only unblocks
+the brain: the turn still has to finish before `stop()` can drain it, and under
+a full suite it often had not. So the final assertion flaked, and a flake there
+is not noise. It means the agent really was left running, which starts the
+cascade below. The cure everybody reached for, restarting the database, cured
+the symptom and left the cause. `await agent.settled()` between the release and
+the stop fixes it, because `settled()` resolves once there is no work that
+could run right now and an in-flight turn is exactly that. Three runs were lost
+to this on 2026-11-26 before anybody looked at the test rather than the
+machine.
+
 **What it looks like from the outside, added 2026-11-26 after it cost an hour.**
 The leak outlives the run. A failing deadlines test leaves an agent polling, the
 next run of that file fails worse because its people are already leased, and the

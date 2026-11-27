@@ -300,7 +300,18 @@ describeDatabase("deadlines", (sql) => {
 
       // Let it go and stop it for real, so nothing is left polling the
       // database that every other test file shares.
+      //
+      // `settled()` between the two, and it is not belt and braces.
+      // `release()` only unblocks the brain: the turn still has to finish
+      // before `stop()` can drain it, and under a full suite it often has
+      // not. Without this the assertion below flakes, and a flake here is
+      // not noise. It means the agent really was left running, which is
+      // Known K27: a leaked agent holds its people's leases and the next
+      // files to run fail for reasons that have nothing to do with them.
+      // Three runs were lost to that cascade on 2026-11-26 before this
+      // line existed.
       release()
+      await agent.settled()
       await agent.stop()
       expect(agent.inFlight()).toBe(0)
     })

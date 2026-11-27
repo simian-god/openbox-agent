@@ -47,7 +47,11 @@ Read only the parts your task needs, not every doc in full.
 - `bun run typecheck` - strict TypeScript, no emit.
 - `bun run format` - rewrite files with Biome. `bun run format:check` only reports.
 - `bun test` - the test suite.
-- `bun run trace` - which Spec IDs have a test and which do not. Add `--covered` to list the proven ones, `--strict` to exit non zero on any gap. CI warns today and goes strict at M11.
+- `bun run trace` - which Spec IDs have a test and which do not. Add `--covered` to list the proven ones, `--strict` to exit non zero on any
+  gap. CI has run it strict since T11.4. An ID with no test may be excused
+  by name in `EXCUSED` in `scripts/trace.ts`, with its reason and the row
+  that owns it, and an excuse that has outlived its reason fails the run,
+  so the list cannot go stale. Nothing is excused without the builder.
 - `bun run build` - writes `packages/core/dist`, which is the package an
   agent project installs: the entry, the type declarations and the
   `openbox` command. It mirrors `src` file by file rather than bundling,
