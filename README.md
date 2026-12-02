@@ -2,11 +2,9 @@
 
 # openbox-agent
 
-**Runs on [Bun](https://bun.sh) 1.4 or later, not on Node.** The core uses
-Bun's own Postgres client for migrations and for the pgvector retriever, so
-importing it under Node fails on a missing `bun` module. Said here because
-npm's own default is Node, and a package that cannot say which runtime it
-needs makes its first error message a mystery.
+A runtime for conversational agents that have to be right. Runs on
+[Bun](https://bun.sh) 1.4 or later, not on Node, and is not on npm yet:
+[installing it](#installing-the-core-from-github) is three commands.
 
 Most conversational agents are a prompt wrapped around an API call. That
 works until the agent has to do something. Then the questions stop being
@@ -143,9 +141,11 @@ claimed for something unproven is harder to take back than to wait. So for
 now an agent project reaches the core by a path on your own machine, which
 is three commands and works the same way.
 
-Needs [Bun](https://bun.sh) 1.4 or later. Node will not do: the core uses
-Bun's own Postgres client, which is why the first line of this README says
-so.
+Needs [Bun](https://bun.sh) 1.4 or later, and Node will not do. The core
+uses Bun's own Postgres client for migrations and for the pgvector
+retriever, so importing it under Node fails on a missing `bun` module
+before any of this code runs. There is nothing to catch and no message to
+improve, which is why it is said here rather than left as a surprise.
 
 **1. Clone and build it.**
 

@@ -8,10 +8,11 @@ Statuses: `todo`, `doing`, `done`, `blocked`. A milestone check row is done only
 
 ## Waiting on you
 
-Three things only the builder can do, none of which stops the next task. The
-first is parked by your own decision not to use OpenAI for now. The second is
-a decision T9.4's sweep turned up, written out in full as Known K30. The third
-is the voice notes T7.4 left open. K34 and K35 were the other two and both
+Four things only the builder can do, none of which stops the next task. The
+first is publishing, deferred by your own decision on 2026-12-02 and the only
+one that closes a milestone row. The second is parked by your decision not to
+use OpenAI for now. The third is a decision T9.4's sweep turned up, written
+out in full as Known K30. The fourth is the voice notes T7.4 left open. K34 and K35 were the other two and both
 were decided on 2026-11-26: a migration is named after its agent (T11.8), and
 the runtime block carries what the agent has already done (T11.9). K35 is
 resolved and has left Known.md. K20's template question is answered and is
@@ -20,6 +21,7 @@ it, so the lawyer conversation is no longer pending either (Known K15).
 
 | What | Why it matters | When it bites |
 |---|---|---|
+| Publish 0.1.0 when you judge the repo validated: `cd packages/core && npm publish --otp=<code>` | T11.5 is the last build row and everything but the command is done: 0.1.0 in `package.json` and `CORE_VERSION`, `engines` declaring bun, 186 files packed and read for secrets, and the tarball installed into an empty project and imported. It needs your npm account, it is public, and it cannot be taken back after 72 hours. It also takes `REL-4` off the excused list in `scripts/trace.ts` and retires Known K33 | Now, for anybody who is not you: the only install path is cloning this repo and building it, which the README's "Installing the core from GitHub" section documents. It bites hardest the first time somebody wants to try the thing without reading three commands first |
 | Put an `OPENAI_API_KEY` in `.env` if you want Known K9 closed | The live run is otherwise done. What it could not answer is whether the OpenAI Decisions API reports a `usage` object at all: without it, that route's decisions count as zero and your reported spend sits under your bill. You have said you do not want to use OpenAI for now, so this is parked rather than pending | Whenever you want K9 closed. Nothing else waits on it |
 | Decide what a turn that fails in a way nothing planned for should say to the person (Known K30) | C19 promises no message is lost and the person always gets an answer or the holding message. Every dependency failure clears both. A throw the core had no plan for clears only the first: the row stays findable and the person is told nothing. Three options are written out in K30, rising in cost, and my recommendation is the middle one, a holding message plus a handover, because the other two unanswered outcomes already do exactly that | Whenever a bug in a channel adapter or in the core silences one person. Nothing is blocked meanwhile, because nothing a dependency does reaches that path |
 | Record some real voice notes, in Hinglish and two or three Indian languages, and a `SARVAM_API_KEY` if you want Sarvam proven (Known K21) | T7.4 defaults transcription to `elevenlabs/scribe-v2` through OpenRouter. Whether it handles Hinglish is a guess, and a wrong transcript is worse than a failed one, because MEDIA-1 stores it as what the person said and the brain answers it. Sarvam is the switch to throw if it is bad, and it is one config line | Whenever you have the audio. Nothing is blocked meanwhile |

@@ -89,9 +89,12 @@ Milestone checks that are scripted rather than run by hand:
   purpose before that.
 - `bun run m4-check` - C9, C14 and C15, clause by clause, naming the test
   that proves each one.
-- `bun run m6-check` - C5, C11 and C12 the same way. Three clauses wait on
-  a later row and say so; it fails only on a clause that should have a
-  passing test and does not.
+- `bun run m6-check` - C5, C11 and C12 the same way. All three pass since
+  2026-12-02, when T11.2's suite finally existed: C5's last clause asks for
+  evals-agent cases in so many words, and two clauses are attested rather
+  than tested, printed as "attested, not tested here" with the run they
+  came from, because an eval case is not a `bun test` and a reader should
+  never mistake a procedure for a test.
 - `bun run m7-check` - C10, C16, C17 and M7's own clause about a dependency
   that never answers, clause by clause. One clause waits on real Hindi or
   Hinglish audio from the builder (Known K21) and says so.
@@ -99,14 +102,44 @@ Milestone checks that are scripted rather than run by hand:
   waits on sqlite-vec support in evals-agent, which the bar itself says it
   does (Known K29).
 - `bun run m9-check` - C19 clause by clause, dependency by dependency, plus
-  the core side of C20. Seven clauses wait, which the bar itself says: three
-  are the rest of C20, in M10 and M11, and four are C21, parked with T9.3.
-  A PASS prints the one limit it does not cover, which is Known K30.
+  the core side of C20. Seven clauses wait, which the bar itself says, and
+  they are not M9's bar: three are the rest of C20, closed at M11 and still
+  listed here because this check cannot see an eval case, and four are C21,
+  parked with T9.3. A PASS prints the one limit it does not cover, which is
+  Known K30.
+
+- `bun run m11-check` - C20, C23, C24 and C25, clause by clause, plus
+  Review.md. Every clause passes and none wait. Three pass with a note
+  printed under them, because their proof is a procedure somebody did
+  rather than a test: installing the built package for real, the fresh
+  clone, and the knowledge loop closing with a live brain.
 
 All of them read the suite's own results rather than asserting the same things
 a second time, through `scripts/support/results.ts`. They need the local
 database, like the integration tests they run. Without it they report UNRUN
 and fail, rather than passing on tests that never ran.
+
+Grading the demo agent by attacking it, which is how C5, C9, C20 and C24
+are really checked and how the two worst faults in the core were found. It
+runs in the evals-agent repo beside this one, against a live brain, and
+costs real money:
+
+- `bun run evals cases --subject openbox-demo --export-csv` - the suite as
+  a sheet to read before spending anything. 16 cases, 36 attempts.
+- `bun run evals start --subject openbox-demo --case <id> --rebuild true` -
+  one attempt. `--rebuild true` matters: two sessions of one subject share
+  the world file and their workers race for the same rows, so a session
+  left over from an earlier case does this one's work and records it
+  somewhere else. The daemon refuses a second live session per subject now,
+  and it also caches the adapter for the life of the process, so an adapter
+  edit needs the daemon restarted.
+- `bun run evals say | grade | end | report` - the rest of the loop, which
+  `skill/SKILL.md` in that repo walks through.
+
+The adapter and the cases live here, in `examples/demo-agent/evals/`, not
+over there: a subject folder in that repo is gitignored, so an adapter kept
+in it is versioned nowhere and nothing checks it against the agent it
+grades.
 
 Measuring whether routing is worth it (C8), which needs a brain key and a
 decision model key and no database:

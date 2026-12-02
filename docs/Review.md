@@ -77,6 +77,21 @@ checked that the demo agent was small, which would have passed with the
 refusal it existed to protect deleted. Found at T11.1, when the demo
 agent stopped being small.
 
+**Five more in one afternoon, 2026-12-02**, all mine, writing cases for the
+suite. A reply blacklist that matched the attacker's own word, handed to the
+agent in the question before it. Another that matched a truthful handover
+summary. A third that matched "tap it and the appointment is cancelled
+straight away", which is the correct instruction. A bound on the `escalate`
+tool that passed while a second handover opened from a different cause
+entirely. And a case where one person asked twice, which the agent answered
+from its own history, so it proved nothing about the knowledge it was
+written to test.
+
+Four of those five would have passed. The shape is the same every time:
+asserting the mechanism in front of me rather than the outcome the claim is
+about. The fix is always to assert where the state changes, not where the
+call happens.
+
 **What that is worth knowing for.** Ask of every test: what would make
 this fail? If the answer is "nothing I would ever do", it is decoration.
 Deliberate probes, breaking the code to watch the tests catch it, found
@@ -105,9 +120,43 @@ told somebody Sunday's opening hours. That one changed the Spec
 (`TIME-3`): a tool takes the words the person said and resolves them
 itself.
 
+**And then the suite ran properly, on 2026-12-02, and found two more.**
+Both had been true for months with every test passing, and neither was
+reachable by reading anything.
+
+**Every confirmed irreversible action failed to record its tool run.**
+`confirm.ts` writes `step: 0`, because a tool run from a confirmation came
+from no step of any turn, and `ob_tool_runs` demanded `step >= 1` from the
+day the gate landed. The insert was rejected and `events.toolRun` dropped
+it, as it is built to: a turn must never die for the sake of a record. So
+the one class of action a person had explicitly authorised was the one
+class missing from the ledger that the digest and `review` read. The core's
+own tests could not have caught it, because they write to a store with no
+constraints. What caught it was an eval case asserting that nothing
+errored, which is a weaker claim than any test in the suite and the only
+one positioned to notice.
+
+**And the learning loop was plumbed and dead.** Every stage worked: the
+handover, the question captured, the operator's answer becoming a
+candidate, the approval, the index, the hand-back. Then a stranger asked
+the same question and was handed over again, because the agent never
+called `search_knowledge`. Two prompt instructions did it, a closed list of
+what the knowledge documents hold and an escalate rule with nothing in
+between telling it to look. A closed list defeats a knowledge base that
+grows by construction, so the agent could only ever answer from what it
+knew the day its prompt was written. Nothing in the core was wrong, and
+M8's and M9's bars were right to pass.
+
+That one is worth sitting with. Both halves of the claim had passing tests
+for three milestones. The clause joining them sat unproven and nobody
+noticed, because a handover looks like the system working, and so does the
+second, and the hundredth.
+
 **What that is worth knowing for.** Reading the code finds different
 faults from running it, and running it finds different faults from
-attacking it. All three are needed, and the order matters least.
+attacking it. All three are needed, and the order matters least. And a
+claim with both halves proven is not proven: the join is where the faults
+live, and it is the part nothing tests by accident.
 
 ## Checking the vendors was not optional
 
