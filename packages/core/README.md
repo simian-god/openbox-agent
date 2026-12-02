@@ -1,3 +1,5 @@
+<img width="1774" height="887" alt="OpenBox Agent Pixel Workflow" src="https://github.com/user-attachments/assets/66f165b0-b004-41a7-af04-2575d0ee860c" />
+
 # openbox-agent
 
 **Runs on [Bun](https://bun.sh) 1.4 or later, not on Node.** The core uses
