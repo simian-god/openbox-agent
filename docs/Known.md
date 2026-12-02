@@ -912,11 +912,27 @@ That is how the terminal confirm fix in T10.9 behaved, and it cost a confused
 minute before the copy was spotted. Worth knowing for anybody debugging an
 agent against a core they are also editing.
 
-**What would resolve it.** T11.5 publishing 0.1.0. Then the template names a
-version, the build line goes out of the skill's handover, and C23 proves the
-install path for real. The copy behaviour goes with it: a published version is
-installed from the registry, and a core being edited is a different problem
-from a core being used.
+**Deferred on purpose, 2026-12-02.** The builder's decision at the end of M11,
+and the reason is not technical. A version on npm cannot be taken back after 72
+hours, and the name would be claimed for something no second agent has been
+built on yet, which is C1 and the one criterion nothing inside this repo can
+prove. Waiting costs one build command. Publishing early costs a name and a
+version number that have to mean something.
+
+Everything else for T11.5 is done and checked: 0.1.0 in `package.json` and in
+`CORE_VERSION`, `engines` declaring bun, the README saying which runtime it
+needs, 186 files packed and read for secrets, and the tarball installed into an
+empty project and imported. The one step left is `npm publish`, which needs the
+builder's account.
+
+**What would resolve it.** Publishing, whenever the builder judges the repo
+validated. Then the template names a version, the build line goes out of the
+skill's handover, and C23 proves the install path for real. The copy behaviour
+goes with it: a published version is installed from the registry, and a core
+being edited is a different problem from a core being used. Until then the
+README's "Installing the core from GitHub" section is the path, so a reader is
+not left wondering whether a path on somebody's machine is the intended
+design.
 
 ## K34. Two agents in one database cannot both migrate, because the ledger has no `agent_id`
 
@@ -1089,3 +1105,46 @@ and fails only when migration or pgvector is actually used, with an error that
 says what is wrong: smaller, and still a change to what PKG-1's single entry
 point pulls in eagerly. Neither belongs in a release row, so this is recorded
 as the limit of what 0.1.0 is.
+
+## K39. `npm publish` rewrites the manifest it uploads, and a dry run only warns about it
+
+**What happens.** npm normalises `package.json` before uploading it and
+drops a field it judges invalid, with a warning rather than an error:
+
+```
+npm warn publish npm auto-corrected some errors in your package.json
+npm warn publish "bin[openbox]" script name dist/cli/index.js was invalid and removed
+```
+
+`bin` was `./dist/cli/index.js`. The leading `./` is the whole of what npm
+objected to, and it removed the entry rather than fixing it, so 0.1.0 would
+have published with no `openbox` command. The exit code is 0 either way.
+
+**Why nothing caught it.** A tarball installed from disk keeps the bin,
+because that normalisation happens only on publish. So `npm pack`, then
+installing the tarball into an empty project, then running
+`./node_modules/.bin/openbox --help`, all passed and proved nothing about
+what the registry would receive. The one thing that said otherwise was the
+warning, and it was in both dry runs before the real attempt.
+
+**What it cost, 2026-12-02.** Nothing, because the publish was refused for an
+unrelated reason: 2FA. If npm had accepted it, a published version with a
+missing CLI would have been permanent after 72 hours.
+
+**What the real mistake was.** Not the `./`. The dry run output was read by
+grepping for the lines expected, `total files` and `package size`, which is
+reading a tool's output for confirmation rather than for information. The
+warning was two lines above and was never printed. `npm pkg fix` says the
+same thing on demand and takes a second.
+
+**The guard.** A test holds every `bin` path to the form npm keeps: no
+leading `./`, no absolute path, a file the build really wrote, and no slash
+in the command name. Probed by putting the `./` back and watching it fail.
+It cannot catch the next field npm decides to rewrite, which is why this row
+exists.
+
+**What would resolve it.** Reading the whole of a publish dry run, every
+time, and treating `npm warn publish` as a failure rather than a note. A
+scripted check could run `npm publish --dry-run` and fail on any
+`auto-corrected` line, which is the right guard and needs the registry and
+a login, so it belongs in a release step rather than in `bun test`.

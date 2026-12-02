@@ -47,6 +47,33 @@ beforeAll(async () => {
 })
 
 describe("PKG-1: the package a build produces", () => {
+  test("PKG-1: a bin path is written the way npm keeps it, with no leading ./", () => {
+    // `bin` was `./dist/cli/index.js` and npm threw it away on publish:
+    //
+    //   npm warn publish "bin[openbox]" script name dist/cli/index.js
+    //   was invalid and removed
+    //
+    // It auto-corrects the manifest it uploads, so 0.1.0 would have gone
+    // out with no `openbox` command at all, and nothing here would have
+    // noticed: a tarball installed from disk keeps the bin, because that
+    // normalisation happens only on publish. The leading "./" is the
+    // whole of it.
+    //
+    // The warning was in both dry runs before the real attempt and was
+    // missed, because those runs were read by grepping for the lines
+    // expected rather than reading what npm said. So this is the guard
+    // for the path, and the lesson about the output is in Known K39.
+    for (const [name, path] of Object.entries(pkg.bin ?? {})) {
+      expect(typeof path).toBe("string")
+      expect(path as string).not.toStartWith("./")
+      expect(path as string).not.toStartWith("/")
+      // And it still has to be a file the build wrote, which the next
+      // test holds for every other promised path.
+      expect(existsSync(join(core, path as string))).toBe(true)
+      expect(name).not.toContain("/")
+    }
+  })
+
   test("PKG-1: every path the package promises an installer is a file the build wrote", () => {
     // Read out of package.json rather than listed here, so a field that
     // starts pointing somewhere new is held to the same rule.

@@ -30,7 +30,7 @@
     "zod": "^4.6.7"
   },
   "bin": {
-    "openbox": "./dist/cli/index.js"
+    "openbox": "dist/cli/index.js"
   },
   "devDependencies": {
     "@types/luxon": "^3.7.6",

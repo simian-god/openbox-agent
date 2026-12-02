@@ -125,13 +125,80 @@ runs an eleven item checklist over its own output in front of you:
 ```
 powershell -ExecutionPolicy Bypass -File install\sync.ps1   # Windows
 sh install/sync.sh                                          # macOS, Linux
-bun run build                                               # until 0.1.0 is published
+bun run build                                               # see below
 ```
 
 The installer links `skill/` into `~/.claude/skills` and
 `~/.codex/skills`, so this repo stays the one source of truth and the
-installed skill cannot drift. `bun run build` writes the package an agent
-project imports, which it needs once while the core is still unpublished.
+installed skill cannot drift.
+
+## Installing the core from GitHub
+
+**`openbox-agent` is not on npm yet.** The package is built and checked,
+and publishing is deliberately held back until the repo has been validated
+more widely: a version on npm is permanent after 72 hours, and a name
+claimed for something unproven is harder to take back than to wait. So for
+now an agent project reaches the core by a path on your own machine, which
+is three commands and works the same way.
+
+Needs [Bun](https://bun.sh) 1.4 or later. Node will not do: the core uses
+Bun's own Postgres client, which is why the first line of this README says
+so.
+
+**1. Clone and build it.**
+
+```
+git clone https://github.com/simian-god/openboxagents.git
+cd openboxagents
+bun install
+bun run build
+```
+
+`bun run build` writes `packages/core/dist`, which is the package your
+project imports. It is the one step that is easy to forget, and the error
+if you do is a missing module rather than anything that explains itself.
+Run it again after pulling changes.
+
+One thing that will catch you once. A `file:` dependency is **copied** into
+your project's `node_modules`, not linked to it. So rebuilding the core
+does not reach a project that already installed it: your project keeps the
+copy it took, and a change you just made is invisible. After
+`bun run build`, run `bun install --force` in your project. This cost a
+confused minute the first time it happened here, with a fix that was
+definitely applied and definitely not running.
+
+**2. Point your agent project at it.** In your project's
+`package.json`, with the path to wherever you cloned it:
+
+```json
+{
+  "type": "module",
+  "dependencies": {
+    "openbox-agent": "file:/absolute/path/to/openboxagents/packages/core",
+    "zod": "^4.6.7"
+  }
+}
+```
+
+Then `bun install` in your project. The `/openboxagent` skill writes this
+file for you and fills the path in, so this is here for anyone building by
+hand or checking what the skill did.
+
+**3. Check it arrived.**
+
+```
+bun -e "const m = await import('openbox-agent'); console.log(Object.keys(m).length, m.CORE_VERSION)"
+bunx openbox --help
+```
+
+That should print `222 0.1.0` and then the command's usage. If the import
+fails on a missing module, step 1's build has not been run. If it fails on
+a missing `bun` module, you are on Node.
+
+**What changes when it is published.** The `file:` line becomes
+`"openbox-agent": "^0.1.0"`, nothing else moves, and the build step goes
+away because the published package ships `dist` already. That is the only
+difference, which is why waiting costs little. Tracked as Known K33.
 
 ## What to expect
 
