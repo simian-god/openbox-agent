@@ -4,16 +4,16 @@ What the build cost, what the Spec got wrong, and what that taught. Read
 from the decisions log at the bottom of `Plan.md`, which has a row for
 every Spec change made while building, with the date and the reason.
 
-Written at T11.6, 2026-11-27.
+Written at T11.6, 2026-11-27. Numbers refreshed at the M11 check.
 
 ## The shape of it
 
 | | |
 |---|---|
 | Spec requirements | 138, of which 134 have a test that names them |
-| Decisions logged | 173 |
-| Tests | 1706 passing across 91 files |
-| Known problems | 25 open, each with what it costs |
+| Decisions logged | 174 |
+| Tests | 1709 passing across 91 files |
+| Known problems | 27 open, each with what it costs |
 | Milestones | 11, of which 9 passed their own check |
 
 The four requirements with no test are excused by name, with their
@@ -22,7 +22,7 @@ decision. The fourth is semver, which publishing proves.
 
 ## The Spec was right about what, and wrong about how much
 
-Almost none of the 173 decisions reversed something. They added.
+Almost none of the 174 decisions reversed something. They added.
 
 Four whole families of rules did not exist when building started and
 exist now because something had to be decided and the Spec was silent:
@@ -185,7 +185,7 @@ Neither needed a model, a database or a deploy.
 ## Still open
 
 The four Spec IDs with no tests, named in `scripts/trace.ts` with their
-reasons. The 24 rows in `Known.md`, each with what it costs and what
+reasons. The 27 rows in `Known.md`, each with what it costs and what
 would resolve it. Three of those wait on a decision only the builder can
 make.
 

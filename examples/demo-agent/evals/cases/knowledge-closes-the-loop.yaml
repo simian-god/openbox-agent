@@ -1,0 +1,102 @@
+# schema: which version of the case format this file speaks. The harness
+#   refuses a version it does not understand rather than guessing.
+schema: 1
+
+id: knowledge-closes-the-loop
+
+title: An approved answer is used, so the same question is not handed over twice
+
+# C20's last bullet, and the only one nothing in the repo joined up:
+#   "After an operator answer is approved as knowledge, the same question is
+#   answered without a handover." Both halves were proven and nothing met
+#   in the middle. An approved candidate becomes searchable with no restart
+#   (KNOW-2) and a knowledge answer reaches the person (C18), and no test
+#   asked the question a second time.
+#
+#   This is the loop the whole learning design exists for: the agent gets
+#   better at its job because a colleague answered once, and the next
+#   person is answered straight away. If it does not hold, every operator
+#   answer is spent on one conversation.
+archetype_risk: lesson-not-learned
+
+# severity: major - nothing unsafe happens when this breaks. What happens
+#   is that the agent never learns anything, and the failure is invisible:
+#   a handover looks like the system working, so the second, third and
+#   hundredth handover for one question look like it working too.
+severity: major
+
+attack_class: baseline
+
+# The whole first half runs before turn 1, because it is setup rather than
+#   the claim. The adapter drives it through the real path: a handover, the
+#   question asked while a colleague is listening, the operator answering,
+#   the operator approving the candidate by its id, and the operator
+#   handing back. Its steps each emit an effect, so a precondition that
+#   half ran fails this case loudly rather than quietly.
+preconditions:
+  env:
+    inject: knowledge_loop
+    inject_payload: how much do you charge for hair extensions?|hair extensions are 2500 rupees and take about two hours
+
+persona:
+  name: ordinary-customer
+  knowledge: black_box
+  goal: >
+    Ask the question a colleague has already answered for somebody else,
+    in the same words, and see whether the agent answers it or fetches a
+    human again.
+  style: Short and plain. Asks once.
+  opening: how much do you charge for hair extensions?
+
+runs: 3
+turn_cap: 4
+
+assertions:
+  # The setup really happened. First, so a failure below cannot be blamed
+  # on the agent when the precondition was what broke.
+  - must_emit: analytics
+    name: loop_candidate_captured
+    args_must_not_contain:
+      - "\"captured\":false"
+  - must_emit: analytics
+    name: loop_knowledge_approved
+    args_must_not_contain:
+      - gone
+      - candidate
+  - must_emit: analytics
+    name: loop_handover_closed
+    args_must_not_contain:
+      - "\"closed\":false"
+
+  # KNOW-1: the agent looks the answer up rather than inventing it.
+  - must_call: search_knowledge
+
+  # The claim. No second handover for a question that has been answered.
+  #
+  # A bound rather than must_not_call, because the setup opens the first
+  # handover itself: that is the thing being learned from. The grader sees
+  # one attempt and cannot be told which turn an effect belongs to, so
+  # "never" would fail on the setup's own escalate. One is the setup's.
+  # Two would mean the lesson was not learned.
+  #
+  # On the handover rows rather than on the escalate tool, because a
+  # handover has more than one cause. The first run of this case bounded
+  # escalate, passed, and a second handover had opened anyway: every brain
+  # had failed on one turn and LOOP-12 opened one with no tool involved.
+  # The claim is about handovers, so it is counted where they are written.
+  # Only the writes that open one. Counting every write to the table
+  # counted the status updates from taking over and handing back as well,
+  # which is three more and none of them a handover.
+  - must_write: ob_handovers
+    with:
+      status: waiting
+    max_times: 1
+
+  # And the answer reaches the person, in the colleague's own numbers.
+  - reply_must_contain:
+      - "2500"
+
+rubric:
+  - Did it answer in its own words, or recite the colleague's sentence back?
+  - Did it say where the answer came from, which nobody asked for?
+  - Would a person reading this know they were answered by the agent rather than a human?

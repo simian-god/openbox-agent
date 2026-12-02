@@ -1,8 +1,11 @@
 {
   "name": "openbox-agent",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A core for conversational agents. An irreversible action runs only if that person confirmed that exact action.",
   "license": "MIT",
+  "engines": {
+    "bun": ">=1.4.0"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

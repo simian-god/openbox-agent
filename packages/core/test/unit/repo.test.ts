@@ -148,6 +148,39 @@ test("REL-5: the README covers the five things REL-5 names", () => {
   }
 })
 
+test("REL-5: docs/Review.md is written from the decisions log", () => {
+  // M11's bar asks for Review.md, and Plan.md says where it comes from:
+  // "Review.md is written from that log". A retrospective written from
+  // memory instead would be a different document with the same name, and
+  // the difference is invisible to a reader.
+  //
+  // So this holds the two ends of that. It is long enough to be the thing
+  // rather than a placeholder, and the findings it reports are traceable:
+  // each one names something the decisions log also records, so a claim
+  // cannot have been invented after the fact.
+  const review = read("docs/Review.md")
+  const plan = read("docs/Plan.md")
+
+  expect(review.length).toBeGreaterThan(4000)
+
+  // The numbers it opens with have to match the repo it describes.
+  const logged = (plan.match(/^\| \d{4}-\d{2}-\d{2} \|/gm) ?? []).length
+  expect(review).toContain(`| Decisions logged | ${logged} |`)
+
+  // And the subjects it says it covers, so a section cannot quietly go.
+  for (const heading of [
+    "## The Spec was right about what, and wrong about how much",
+    "## The dangerous gaps were all the same gap",
+    "## Three times a test proved nothing",
+    "## What only running it found",
+    "## Checking the vendors was not optional",
+    "## Parking is a decision, and it has a price",
+    "## The discipline that paid most",
+  ]) {
+    expect(review).toContain(heading)
+  }
+})
+
 test("REL-2: no secret file can be committed by accident", () => {
   const ignored = read(".gitignore")
   expect(ignored).toContain(".env")
@@ -178,6 +211,39 @@ test("TIME-1: only the clock itself reads the system clock", () => {
   }
 
   expect(reads).toEqual([])
+})
+
+test("PKG-1: every path the package says it ships is really there", () => {
+  // `files` is the whole of what `npm publish` sends, and npm says nothing
+  // about an entry that does not exist: it packs what it finds and leaves
+  // the rest out without a word.
+  //
+  // Which is how 0.1.0 nearly went out with no README. The list named one,
+  // the file lived at the repo root, and `files` is read relative to the
+  // package, so the tarball had 185 files and not that one. npm renders the
+  // README as the package's front page, so the first thing anybody saw of
+  // this project would have been an empty one. Caught by reading a dry run
+  // rather than by anything automatic, which is why this exists.
+  //
+  // A path here is a promise about the published artifact. Same class as the
+  // `dist` paths that pointed at a build nothing ran, which PKG-4 fixed.
+  const pkg = JSON.parse(read("packages/core/package.json")) as { files: string[] }
+
+  const missing = pkg.files.filter((entry) => !existsSync(join(root, "packages", "core", entry)))
+  expect(missing).toEqual([])
+})
+
+test("REL-5: the package's README is the repo's, not a copy that has drifted", () => {
+  // The README has to sit inside the package for npm to publish it, and the
+  // repo's own is at the root, so there are two files. LICENSE is already
+  // duplicated this way. A licence does not change; a 13 kB README that
+  // REL-5 lists five required subjects for very much does, and a stale copy
+  // on the npm page is worse than none, because it reads as current.
+  //
+  // So they are held byte for byte identical here rather than trusted to be
+  // updated together.
+  expect(read("packages/core/README.md")).toBe(read("README.md"))
+  expect(read("packages/core/LICENSE")).toBe(read("LICENSE"))
 })
 
 test("PKG-1: a heavy brain's package is optional, and nothing imports it eagerly", () => {

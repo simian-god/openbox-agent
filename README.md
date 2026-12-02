@@ -2,6 +2,12 @@
 
 # openbox-agent
 
+**Runs on [Bun](https://bun.sh) 1.4 or later, not on Node.** The core uses
+Bun's own Postgres client for migrations and for the pgvector retriever, so
+importing it under Node fails on a missing `bun` module. Said here because
+npm's own default is Node, and a package that cannot say which runtime it
+needs makes its first error message a mystery.
+
 Most conversational agents are a prompt wrapped around an API call. That
 works until the agent has to do something. Then the questions stop being
 about language and start being about correctness.

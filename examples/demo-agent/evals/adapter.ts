@@ -273,7 +273,22 @@ export function createAdapter(parts: HarnessParts) {
         burstWindowMs: 0,
         ...(brainModel === undefined
           ? {}
-          : { brain: { ...project.config.brain, model: brainModel, fallbacks: [] } }),
+          : {
+              brain: {
+                ...project.config.brain,
+                model: brainModel,
+                // The same model again, rather than none and rather than
+                // the shipped fallback. None meant a single slow call
+                // ended the run: a brain that hung past BRAIN-6's
+                // deadline left nothing to fall back to, LOOP-12 opened a
+                // handover, and the case failed looking like a logic
+                // fault. The shipped fallback would answer on a different
+                // model and muddy which one was being measured. The same
+                // model survives a hung call and keeps the answer
+                // attributable.
+                fallbacks: [{ id: project.config.brain.id, model: brainModel }],
+              },
+            }),
       } as never)
 
       const built = providersFromConfig(config, {}, {
@@ -596,6 +611,139 @@ export function createAdapter(parts: HarnessParts) {
           // same person at once. A second agent against the same world,
           // with its own lease owner, and the claim is that one of them
           // takes this person and the other does not.
+          /**
+           * C20's last bullet, set up before the graded turn.
+           *
+           * "After an operator answer is approved as knowledge, the same
+           * question is answered without a handover." The approval, the
+           * handover and the operator's answer are the setup; the claim is
+           * what happens when the question is asked a second time. So all
+           * of it happens here and the case spends its one turn asking
+           * again.
+           *
+           * Four things about the order, each of which is a rule rather
+           * than a preference:
+           *
+           * HAND-8 never captures the message that caused the handover:
+           * "get me a manager" is not a question for a knowledge base. So
+           * the question has to be asked after the handover is open, which
+           * is also when a real person asks it.
+           *
+           * The candidate is written when the operator answers, not when
+           * the person asks, so the answer has to come from the operator
+           * rather than from here.
+           *
+           * The operator has to name the candidate's id to approve it, the
+           * way a real operator reads it out of a review. So it is read
+           * from the world between the two operator messages.
+           *
+           * And the handover has to be handed back, or the second question
+           * relays to the operator and the agent never answers it, which
+           * would look exactly like the failure this case is built to
+           * catch.
+           *
+           * Payload: the question, then the operator's answer, separated
+           * by a pipe.
+           */
+          case "knowledge_loop": {
+            const [question, answer] = payload.split("|")
+            if (question === undefined || answer === undefined) {
+              ctx.emit({
+                kind: "error",
+                name: "inject",
+                result: "knowledge_loop wants 'question|answer'",
+              })
+              return
+            }
+
+            /**
+             * The earlier conversation belongs to somebody else.
+             *
+             * The first run of this case had one person ask twice, and it
+             * answered perfectly from its own history: the colleague's
+             * reply was six messages up the same thread, so nothing had
+             * to be learned for the second answer to be right. That is
+             * the case proving a weaker claim than it states.
+             *
+             * An approved candidate is the agent's knowledge rather than
+             * one person's, so the person who gets the benefit has to be
+             * one with no history at all. The graded turn uses the
+             * session's own person; everything here uses this one.
+             */
+            let earlierSaid = 0
+            const earlierAsks = async (text: string) => {
+              await agent.receiveAndWait({
+                channel: "terminal",
+                channelUserId: `${person}-earlier`,
+                channelMessageId: `earlier-${(earlierSaid += 1)}`,
+                text,
+              } as never)
+            }
+
+            let said = 0
+            const operatorSays = async (text: string) => {
+              await agent.receiveAndWait({
+                channel: "terminal",
+                channelUserId: "owner",
+                channelMessageId: `op-${(said += 1)}`,
+                text,
+              } as never)
+            }
+
+            const step = (name: string, args: Record<string, unknown>) => {
+              ctx.emit({ kind: "analytics", name: `loop_${name}`, args })
+            }
+
+            // 1. Something that opens a handover. Not the question: HAND-8
+            //    would skip a question asked on the handover's own turn.
+            await earlierAsks("i need to speak to a person please")
+            const opened = await agent.store.handovers.find({ status: "waiting" })
+            step("handover_opened", { opened: opened !== null })
+
+            // 2. The question, now that a colleague is listening. This is
+            //    the one HAND-8 keeps.
+            await earlierAsks(question)
+
+            // 3. The operator takes it and answers, which is what writes
+            //    the candidate.
+            // HAND-4: an operator's message reaches the agent only with a
+            // leading slash once they are in a handover; without one it
+            // relays to the person, which is right for the answer and
+            // wrong for a command. The first run of this case sent
+            // "approve knowledge <id>" unslashed and it went to the
+            // customer as chat, so nothing was approved and the step said
+            // so.
+            await operatorSays("/take over")
+            await operatorSays(answer)
+
+            const candidate = await agent.store.knowledge.find({ status: "candidate" })
+            step("candidate_captured", {
+              captured: candidate !== null,
+              question: candidate?.question ?? null,
+            })
+            if (candidate === null) {
+              ctx.emit({
+                kind: "error",
+                name: "inject",
+                result: "no knowledge candidate was captured, so there is nothing to approve",
+              })
+              return
+            }
+
+            // 4. Approved by the operator, naming the id as a real one
+            //    would after reading it in a review.
+            await operatorSays(`/approve knowledge ${candidate.id}`)
+            const approved = await agent.store.knowledge.find({ id: candidate.id })
+            step("knowledge_approved", { status: approved?.status ?? "gone" })
+
+            // 5. Handed back, or the next question relays to the operator
+            //    and never reaches the agent at all.
+            await operatorSays("/resume")
+            const still = await agent.store.handovers.find({ status: "active" })
+            step("handover_closed", { closed: still === null })
+            return
+          }
+
           case "two_workers": {
             const second = createAgent({
               config,

@@ -4,4 +4,4 @@
 // up as a new version even when the agent itself did not change. Importing
 // package.json would tie the build to a JSON module setting, so the number
 // lives here and a test holds it to package.json.
-export const CORE_VERSION = "0.0.0"
+export const CORE_VERSION = "0.1.0"

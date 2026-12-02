@@ -1056,3 +1056,36 @@ creates. The second is the real fix and it is not small: it means migrate
 knowing what each file creates, which nothing records today. Neither is worth a
 row of its own before the builder says so, so this stays here with the
 telling-apart written down, which is the part that cost the hour.
+
+## K38. On Node the package fails at the first import, and npm will not warn about it
+
+**What happens.** `migrate` and the pgvector retriever both
+`import { SQL } from "bun"`, Bun's own Postgres client, and the single entry
+point PKG-1 asks for pulls them in. So importing `openbox-agent` under Node
+dies during module resolution with `Cannot find package 'bun'`, naming a
+package the reader never asked for and never installed. Under Bun the same
+install gives 222 exports and a working `openbox` command.
+
+**Why there is no guard.** `"engines": { "bun": ">=1.4.0" }` is declared and
+is the honest thing to declare, but npm ignores it: npm validates the `node`
+and `npm` keys and nothing else, so `npm install openbox-agent` on Node
+completes silently with no EBADENGINE. Measured on 2026-12-02 against npm
+12.0.2, rather than assumed. `bun install` does honour it, and the npm page
+shows it, so it is worth having, just not a guard.
+
+Nor can the error be improved where it happens. It is thrown by Node's
+resolver before any line of this package runs, so there is nothing to catch
+and no message to replace.
+
+**What it costs.** A Node user's first experience is a confusing error. The
+README's first line now says the package needs Bun and why, which is what a
+person actually reads, and it is the npm front page. That is mitigation, not
+a fix.
+
+**What would resolve it.** Swapping Bun's `SQL` for a Node-compatible client
+in those two files, which means a dependency the Plan settled in section 4 and
+wants the builder. Or making the two imports lazy so the package loads on Node
+and fails only when migration or pgvector is actually used, with an error that
+says what is wrong: smaller, and still a change to what PKG-1's single entry
+point pulls in eagerly. Neither belongs in a release row, so this is recorded
+as the limit of what 0.1.0 is.
