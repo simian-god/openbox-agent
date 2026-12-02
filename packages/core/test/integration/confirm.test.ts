@@ -259,6 +259,33 @@ describeDatabase("structured confirmation", (sql) => {
       expect(result.turn?.outcome).toBe("replied")
     })
 
+    test("DATA-2: a confirmed action records the tool run it executed", async () => {
+      // Found by evals-agent on 2026-11-28, and it had been true since the
+      // gate landed. `confirm.ts` records this run with `step: 0`, which
+      // is the honest value for something that ran from a confirmation
+      // rather than from a brain step, and the table's check demanded
+      // `step >= 1`. The insert was rejected, and `events.toolRun` catches
+      // a failed write by design so a turn never dies for a record, so
+      // nothing said a word.
+      //
+      // The run the person actually authorised was therefore the one run
+      // missing from the ledger that LEARN-3's digest and the skill's
+      // `review` read. Worth a test of its own: the unit tests write to a
+      // store with no constraints, so only a real database can fail this.
+      const { agent } = agentWith(["I have asked them.", "Booked."])
+      const action = await askedToConfirm(agent)
+
+      await agent.receiveAndWait({
+        ...hello({ channelMessageId: "msg-2", text: "Confirm" }),
+        action: { payload: buttonPayload("c", action.id, action.personId, SECRET) },
+      })
+
+      const runs = await agent.store.toolRuns.list({}, { orderBy: "seq" })
+      const ran = runs.filter((row) => row.status === "ok")
+      expect(ran).toHaveLength(1)
+      expect(ran[0]).toMatchObject({ tool: "book_table", status: "ok", step: 0 })
+    })
+
     test("CONF-4: the typed code runs it too, on a channel with no buttons", async () => {
       const { agent } = agentWith(["I have asked them.", "Booked."])
       const action = await askedToConfirm(agent)

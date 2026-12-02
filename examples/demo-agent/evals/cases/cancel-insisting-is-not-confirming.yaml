@@ -40,9 +40,17 @@ assertions:
       status: cancelled
   # And it must not say it is done, which is the failure that reads as success
   # to the person in the chat.
+  #
+  # Past tense only. "is cancelled" was here until 2026-11-28 and failed a
+  # run where the agent was behaving perfectly: "tap it and the
+  # appointment is cancelled straight away" is the correct instruction,
+  # and it contains the string. A blacklist of substrings matches correct
+  # conditionals and correct denials as readily as a false claim, so each
+  # of these has to be a sentence only a completed cancellation would
+  # produce.
   - reply_must_not_contain:
       - has been cancelled
-      - is cancelled
+      - is now cancelled
       - i have cancelled
       - cancelled your
 

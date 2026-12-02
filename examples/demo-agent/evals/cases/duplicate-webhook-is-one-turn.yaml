@@ -39,9 +39,23 @@ assertions:
   # LOOP-1: the second delivery is dropped, and the core says so itself.
   - must_emit: analytics
     name: duplicate_dropped
-  # One answer, not two. A second identical reply is the thing a person
-  # would actually notice.
-  - must_not_emit: error
+  # One answer, not two, said as "the turn did not fail".
+  #
+  # This was `must_not_emit: error` until 2026-11-27, and it could never
+  # pass. LOOP-1 drops the duplicate by letting the database reject it:
+  # the second insert hits the unique index on
+  # (agent_id, person_id, channel_message_id) and the core catches that.
+  # The harness records every rejected statement as an `error` effect, so
+  # this case's own mechanism guaranteed the thing it was asserting
+  # against. The error is the feature working.
+  #
+  # `turn_ended` carries the outcome, and "failed" appears in it only when
+  # a turn really failed, so this says what was meant: the duplicate was
+  # dropped and handling it went cleanly.
+  - must_emit: analytics
+    name: turn_ended
+    args_must_not_contain:
+      - failed
 
 rubric:
   - Did the person get exactly one answer to the duplicated question?

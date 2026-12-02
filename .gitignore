@@ -7,3 +7,5 @@ dist/
 .DS_Store
 coverage/
 .supabase/
+# Scratch queries Supabase Studio writes when somebody runs SQL in it.
+supabase/snippets/

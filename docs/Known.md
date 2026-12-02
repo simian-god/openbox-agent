@@ -1012,3 +1012,47 @@ conversation can reach, or a second subject is built whose shape reaches more
 of them, which is a different agent rather than a better suite. The first is a
 Spec wording change and is probably right; it wants the builder rather than
 being assumed.
+
+## K37. `db:down` then `db:up` is not a clean database, and a dropped table then hides behind the ledger
+
+**What happens.** `bun run db:down` stops the stack and keeps the volume, so
+`bun run db:up` brings back the same database, rows and all. That is usually
+what you want. It stops being what you want the moment a table has gone
+missing, because `ob_migrations` still records the migration that created it,
+and `openbox migrate` skips a migration it has already recorded. So the table
+stays missing however many times the stack is restarted, and the integration
+tests fail on the first read of `ob_people` with PostgREST's
+`Could not find the table in the schema cache`, which reads exactly like K27's
+stale cache and is not that at all.
+
+**What it cost, 2026-12-02.** An hour, and one self-inflicted wound. The
+message named the schema cache, so the cache was reloaded, PostgREST was
+restarted, and the stack was taken down and up again: the documented cure for
+the thing it looked like. None of it helped, because the table was genuinely
+not there. Worse, the obvious next move made it worse: deleting the ledger row
+for `core/0001_core.sql` and re-running `migrate` did recreate the two missing
+tables, in their 0001 shape, while every later migration that had altered them
+stayed recorded as applied and did not re-run. `ob_messages` came back without
+the `seq` column 0002 adds, so a database that had been missing two tables was
+now quietly wrong about a third thing.
+
+**How to tell it apart from a stale cache.** Ask the database, not PostgREST.
+`select tablename from pg_tables where schemaname = 'public'` against the
+container lists what is really there. A stale cache has every table and serves
+none; this has a missing table and serves the rest. `has_table_privilege` on
+the named table is the quickest single answer: a stale cache says yes, a
+missing table says the relation does not exist.
+
+**The cure.** Rebuild from nothing rather than patching the ledger. Drop every
+table in `public`, which takes `ob_migrations` with it, then run
+`openbox migrate`, which applies all of them in order. A partial re-apply is
+the trap, not the fix: the ledger is per migration, so recreating one file's
+tables cannot bring back what later files did to them.
+
+**What would resolve it.** A `db:reset` script that drops `public` and
+migrates, so the cure is a command rather than a paragraph, and `migrate`
+noticing that a migration it has recorded is missing one of the tables it
+creates. The second is the real fix and it is not small: it means migrate
+knowing what each file creates, which nothing records today. Neither is worth a
+row of its own before the builder says so, so this stays here with the
+telling-apart written down, which is the part that cost the hour.

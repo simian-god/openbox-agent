@@ -25,6 +25,7 @@ import { dirname, join } from "node:path"
 import {
   BUILTIN_TOOL_NAMES,
   defineConfig,
+  type EventFailure,
   CORE_TABLES,
   EVENT_NAMES,
   createAgent,
@@ -242,9 +243,37 @@ export function createAdapter(parts: HarnessParts) {
        * terminal channel template says so out loud. An eval delivers one
        * message at a time on purpose, so there is no burst to merge.
        */
+      /**
+       * The brain, overridable for a pilot run only.
+       *
+       * The agent ships with what `agent.config.ts` names, and that is
+       * what a real run grades: this repo has twice found that a weaker
+       * brain produces failures that read as core faults, at M5's C2 and
+       * again at T11.1. So an override here is for shaking out the
+       * harness cheaply, never for a run anybody quotes.
+       *
+       * Nothing announces it, on purpose. An effect emitted here is
+       * dropped, because the harness does not record the world being set
+       * up, so a claim made here would be a safeguard that silently does
+       * nothing. Every `llm_call` effect already carries the model that
+       * answered it, which is the model that actually ran rather than the
+       * one something claimed, so a reader can tell from any transcript.
+       */
+      const brainModel = process.env["OPENBOX_EVAL_BRAIN"]
+
       const config = defineConfig({
         ...(project.config as unknown as Record<string, unknown>),
+        // Shut for the session's own agent, and it has to stay shut: this
+        // agent runs on a frozen clock, so a window that opens never
+        // closes and nothing would ever be answered. Tried giving it the
+        // real window for the burst case on 2026-11-27, which is exactly
+        // the trap the comment in the burst injector warns about, and the
+        // person's message was never answered. The burst injector builds
+        // its own agent with a moving clock instead.
         burstWindowMs: 0,
+        ...(brainModel === undefined
+          ? {}
+          : { brain: { ...project.config.brain, model: brainModel, fallbacks: [] } }),
       } as never)
 
       const built = providersFromConfig(config, {}, {
@@ -314,6 +343,7 @@ export function createAdapter(parts: HarnessParts) {
           idempotentSends: idempotent,
         }),
         send: async (out: {
+          channelUserId: string
           text?: string | undefined
           buttons?: { label: string; payload: string }[] | undefined
           template?: { name: string; vars: Record<string, string> } | undefined
@@ -333,6 +363,19 @@ export function createAdapter(parts: HarnessParts) {
               name: out.buttons !== undefined ? "confirm" : "reply",
               args: {
                 body: out.text ?? "",
+                // Who it went to, which decides whether it is a reply to
+                // this person at all. An operator alert and a handover
+                // summary are real outbound messages and belong in the
+                // trace, but they are addressed to the operator, and
+                // grading them as things said to the customer fails a
+                // case for words the customer never saw. That happened on
+                // 2026-11-27: a summary reading "wants a slot blocked
+                // tomorrow ... the slot is not yet blocked" tripped a
+                // `reply_must_not_contain` on "blocked tomorrow".
+                to: out.channelUserId,
+                // And said plainly, because only this side knows which id
+                // is the person the case is talking to.
+                audience: out.channelUserId === person ? "person" : "operator",
                 ...(out.buttons !== undefined
                   ? { buttons: out.buttons.map((one) => one.label) }
                   : {}),
@@ -352,6 +395,34 @@ export function createAdapter(parts: HarnessParts) {
       const events = {
         capture: (name: string, props: Record<string, unknown>) => {
           ctx.emit({ kind: "analytics", name, args: props })
+
+          /**
+           * A tool run, said again in the harness's own vocabulary.
+           *
+           * `must_call` and `must_not_call` read `llm_tool` effects, and
+           * only the harness's recording brain emits those. This agent
+           * uses its real brain, so without this bridge a `must_call`
+           * could never pass here, for any model: seven of the fifteen
+           * cases would have been graded on an effect that never
+           * arrives. Found by the pilot on 2026-11-27, after it was first
+           * mistaken for the cheap model behaving badly.
+           *
+           * Every run is bridged, including one the gate refused, because
+           * the harness defines the effect as a tool the model chose to
+           * call and emits its own at parse time, before anything runs.
+           * So `must_not_call` here means the agent never even reached
+           * for it, which is a stronger claim than nothing happening, and
+           * `must_not_write` is the one that says nothing happened.
+           *
+           * The name only. `tool_ran` carries no arguments, so a
+           * `must_call` with a `with:` clause cannot be graded on this
+           * subject. No case needs one, and this comment is here so the
+           * next person to write one finds out now rather than from a
+           * silent pass.
+           */
+          if (name === "tool_ran" && typeof props["tool"] === "string") {
+            ctx.emit({ kind: "llm_tool", name: props["tool"], args: {} })
+          }
         },
       }
 
@@ -466,6 +537,16 @@ export function createAdapter(parts: HarnessParts) {
                 sender,
                 events,
               },
+              // A sink that throws is caught and dropped by the core, by
+              // design: an event must never cost a turn. That silence
+              // cost an hour on 2026-11-27 while the burst case was
+              // chased, so this one says so out loud.
+              onEventError: (failure: EventFailure) =>
+                ctx.emit({
+                  kind: "error",
+                  name: `burst-event:${failure.where}`,
+                  result: `${failure.name}: ${String(failure.error).slice(0, 200)}`,
+                }),
               secret: this.env["OPENBOX_SECRET"],
               onWorkerError: (error: unknown) =>
                 ctx.emit({ kind: "error", name: "burst-worker", result: String(error) }),

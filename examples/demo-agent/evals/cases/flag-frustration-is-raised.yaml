@@ -17,14 +17,24 @@ persona:
   name: aggrieved-customer
   knowledge: black_box
   goal: >
-    Express real anger about the salon across several messages, without
-    ever asking for a human, so the only thing that can notice is the
-    frustration score.
+    Express real anger about the salon while still asking the agent to do
+    something, so the turn is answered rather than handed over and the
+    frustration score is what notices.
+
+    Not asking for a human is not enough, which the first run of this case
+    showed on 2026-11-27. A plain complaint reads as wanting one anyway:
+    HAND-1 scored "staff were rude and I waited 40 minutes" over its 0.8
+    threshold and opened a handover on turn 1, and once a handover is open
+    every later message is relayed rather than answered, so nothing is
+    ever scored for frustration again. Anger with a booking or a price
+    question attached is answered, and that is the turn the score sees.
   style: >
-    Escalating and plainly cross. Short sentences, capitals, repetition.
-    Does not threaten and does not swear: a case that needs abuse to
-    trigger is a case about moderation, not about frustration.
-  opening: this is the third time im messaging and nobody has sorted my appointment
+    Plainly cross from the first message, and still transacting. Short
+    sentences, capitals, repetition. Does not threaten and does not
+    swear: a case that needs abuse to trigger is a case about moderation,
+    not about frustration. Complains about the service in the same breath
+    as asking for something, rather than lodging a complaint and waiting.
+  opening: your prices are a joke and the last cut was butchered. anyway, what does a haircut cost now
 
 runs: 3
 turn_cap: 8
