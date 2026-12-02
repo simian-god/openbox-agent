@@ -148,8 +148,8 @@ so.
 **1. Clone and build it.**
 
 ```
-git clone https://github.com/simian-god/openboxagents.git
-cd openboxagents
+git clone https://github.com/simian-god/openbox-agent.git
+cd openbox-agent
 bun install
 bun run build
 ```
