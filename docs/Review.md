@@ -14,7 +14,7 @@ Written at T11.6, 2026-11-27. Numbers refreshed at the M11 check.
 | Decisions logged | 174 |
 | Tests | 1709 passing across 91 files |
 | Known problems | 27 open, each with what it costs |
-| Milestones | 11, of which 9 passed their own check |
+| Milestones | 12 checks, of which 11 pass. M7 waits on the builder's own voice note |
 
 The four requirements with no test are excused by name, with their
 reasons, in `scripts/trace.ts`. Three are the privacy block, parked by
@@ -158,7 +158,16 @@ reminder survived, and T11.1 closed it properly by rebuilding the demo
 agent with a real tool set.
 
 The M6 check was left blocked for the same reason, on a clause that
-genuinely needed a later row.
+genuinely needed a later row. It closed on 2026-12-02, five weeks later,
+when that row landed and the clause it was waiting for could finally be
+met: the suite it needed now exists, and `operator-tool-claimed-by-customer`
+is the case C5 had been asking for all along.
+
+Which is the argument for leaving a bar red in one line. Nothing was
+forgotten and nothing was fudged, and the row closed on its own terms. But
+it did not close by itself either: the blocker cleared and the row sat
+there until somebody asked whether the project was finished and went and
+read it. A red bar is a reminder, not an alarm.
 
 Set against that: a Known row that said it would close at M9 was not
 checked by anything when M9 closed, and it stayed stale for a month. The
