@@ -1,3 +1,5 @@
+<img width="1774" height="887" alt="OpenBox Agent Pixel Workflow" src="https://github.com/user-attachments/assets/66f165b0-b004-41a7-af04-2575d0ee860c" />
+
 # openbox-agent
 
 Most conversational agents are a prompt wrapped around an API call. That
